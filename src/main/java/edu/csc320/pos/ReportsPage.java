@@ -1,0 +1,16 @@
+package edu.csc320.pos;
+
+import javafx.collections.*;import javafx.geometry.Insets;import javafx.scene.Parent;import javafx.scene.chart.*;import javafx.scene.control.*;import javafx.scene.layout.*;import static edu.csc320.pos.Models.*;
+
+public class ReportsPage {
+    private final AppState app;public ReportsPage(AppState app){this.app=app;}
+    public Parent view(){TabPane tabs=new TabPane();tabs.getTabs().add(tab("Daily overview",overview()));tabs.getTabs().add(tab("Sales by product",productReport()));tabs.getTabs().add(tab("Transactions",transactions()));tabs.getTabs().add(tab("Refund summary",refunds()));tabs.getTabs().add(tab("Current stock",stock()));VBox body=new VBox(tabs);body.setPadding(new Insets(18));VBox.setVgrow(tabs,Priority.ALWAYS);return ScreenUtil.shell(app,"Reports",body);}
+    private Tab tab(String name,javafx.scene.Node content){Tab t=new Tab(name,content);t.setClosable(false);return t;}
+    private VBox overview(){double sales=app.db().completedSalesToday(),refunds=app.db().refundsToday();VBox b=new VBox(16,ScreenUtil.heading("Today's results"),ScreenUtil.card(new Label("Completed sales"),big(money(sales))),ScreenUtil.card(new Label("Refunds"),big(money(refunds))),ScreenUtil.card(new Label("Net sales"),big(money(sales-refunds))));b.setPadding(new Insets(20));return b;}
+    private Label big(String s){Label l=new Label(s);l.getStyleClass().add("report-number");return l;}
+    private BarChart<String,Number> productReport(){CategoryAxis x=new CategoryAxis();NumberAxis y=new NumberAxis();BarChart<String,Number> chart=new BarChart<>(x,y);chart.setTitle("Completed sales by product");XYChart.Series<String,Number> series=new XYChart.Series<>();series.setName("Revenue");for(ProductSales p:app.db().productSales())series.getData().add(new XYChart.Data<>(p.product(),p.total()));chart.getData().add(series);return chart;}
+    private TableView<SaleSummary> transactions(){TableView<SaleSummary> t=new TableView<>();TableColumn<SaleSummary,String> id=new TableColumn<>("Receipt");id.setCellValueFactory(v->new javafx.beans.property.SimpleStringProperty("#"+v.getValue().id()));TableColumn<SaleSummary,String> date=new TableColumn<>("Date");date.setCellValueFactory(v->new javafx.beans.property.SimpleStringProperty(v.getValue().time().toString().replace('T',' ')));TableColumn<SaleSummary,String> total=new TableColumn<>("Total");total.setCellValueFactory(v->new javafx.beans.property.SimpleStringProperty(money(v.getValue().total())));TableColumn<SaleSummary,String> status=new TableColumn<>("Status");status.setCellValueFactory(v->new javafx.beans.property.SimpleStringProperty(v.getValue().status()));t.getColumns().addAll(id,date,total,status);t.setItems(FXCollections.observableArrayList(app.db().sales("")));return t;}
+    private TableView<SaleSummary> refunds(){TableView<SaleSummary> t=transactions();t.setItems(FXCollections.observableArrayList(app.db().sales("").stream().filter(s->s.status().equals("REFUNDED")).toList()));return t;}
+    private ListView<String> stock(){ListView<String> list=new ListView<>();list.setItems(FXCollections.observableArrayList(app.db().products(true).stream().map(p->p.name()+" — "+p.stock()+" units"+(p.stock()<=p.lowStockAt()?"  LOW STOCK":"")).toList()));return list;}
+    private String money(double n){return app.db().setting("currency")+" "+String.format("%.2f",n);}
+}

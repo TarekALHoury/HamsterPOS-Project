@@ -1,0 +1,14 @@
+package edu.csc320.pos;
+
+import javafx.geometry.*;import javafx.scene.Parent;import javafx.scene.control.*;import javafx.scene.layout.*;import static edu.csc320.pos.Models.*;
+
+public class CheckoutPage {
+    private final AppState app;private final TextField received=new TextField();private final Label change=new Label();private final VBox body=new VBox(18);
+    public CheckoutPage(AppState app){this.app=app;}
+    public Parent view(){renderPayment();body.setPadding(new Insets(28));return ScreenUtil.shell(app,"Checkout",body);}
+    private void renderPayment(){body.getChildren().clear();VBox lines=new VBox(8);for(CartItem i:app.cart())lines.getChildren().add(new Label(i.quantity()+" × "+i.product().name()+"     "+money(i.total())));Label due=new Label("Amount due: "+money(app.subtotal()));due.getStyleClass().add("checkout-total");received.setPromptText("0.00");received.textProperty().addListener((o,a,b)->calculate());Button exact=new Button("Exact cash");ScreenUtil.addSubtleHover(exact);exact.setOnAction(e->received.setText(String.format("%.2f",app.subtotal())));change.getStyleClass().add("total-label");Button back=new Button("Back to order");ScreenUtil.addSubtleHover(back);back.setOnAction(e->app.showSales());Button complete=ScreenUtil.primary("Complete sale");complete.setOnAction(e->complete());body.getChildren().add(ScreenUtil.card(ScreenUtil.heading("Cash payment"),lines,due,new Label("Amount received"),new HBox(10,received,exact),change,new HBox(10,back,complete)));}
+    private void calculate(){try{double amount=Double.parseDouble(received.getText());change.setText("Change: "+money(Math.max(0,amount-app.subtotal())));}catch(Exception e){change.setText("Change: —");}}
+    private void complete(){try{double amount=ScreenUtil.number(received.getText(),"Amount received");int id=app.db().completeSale(app.user(),app.table(),app.cart(),app.orderId(),amount);double changeAmount=amount-app.subtotal();renderReceipt(id,changeAmount);}catch(Exception e){ScreenUtil.error(e.getMessage());}}
+    private void renderReceipt(int id,double cashChange){body.getChildren().clear();Label done=new Label("Payment complete");done.getStyleClass().add("receipt-success");VBox receipt=ScreenUtil.card(done,new Label(app.db().setting("restaurant_name")),new Label("Receipt #"+id),new Separator());for(CartItem i:app.cart())receipt.getChildren().add(new Label(i.quantity()+" × "+i.product().name()+"  "+money(i.total())));receipt.getChildren().addAll(new Separator(),new Label("TOTAL  "+money(app.subtotal())),new Label("CHANGE  "+money(cashChange)));Button finish=ScreenUtil.primary("Return to tables");finish.setOnAction(e->{app.clearOrder();app.showTables();});receipt.getChildren().add(finish);receipt.setMaxWidth(480);body.getChildren().add(receipt);}
+    private String money(double n){return app.db().setting("currency")+" "+String.format("%.2f",n);}
+}

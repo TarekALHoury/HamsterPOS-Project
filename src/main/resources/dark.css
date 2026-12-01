@@ -1,0 +1,5 @@
+.app-root, .scroll-pane, .scroll-pane > .viewport, .tab-pane { -fx-background-color: #17171d; }
+.app-root .label, .app-root .check-box, .app-root .radio-button { -fx-text-fill: #ededf4; }
+.card, .table-view, .list-view, .text-area, .text-field, .combo-box { -fx-background-color: #272730; -fx-control-inner-background: #272730; -fx-text-fill: #f1f1f5; }
+.cart-line { -fx-background-color: #30303a; }
+.hint { -fx-text-fill: #aaa8b5 !important; }

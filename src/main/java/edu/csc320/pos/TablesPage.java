@@ -1,0 +1,83 @@
+package edu.csc320.pos;
+
+import javafx.animation.*;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.geometry.*;
+import javafx.scene.Cursor;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.*;
+import javafx.scene.effect.BlurType;
+import javafx.scene.effect.DropShadow;
+import javafx.scene.input.MouseButton;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.util.Duration;
+import static edu.csc320.pos.Models.*;
+
+public class TablesPage {
+    private final AppState app;
+    private final TilePane tiles=new TilePane(16,16);
+    private final HBox floorButtons=new HBox(10);
+    private String selectedFloor;
+
+    public TablesPage(AppState app){this.app=app;}
+
+    public Parent view(){
+        buildFloorButtons();
+        Button floors=nav("▦  FLOORS",true);
+        Button takeaway=nav("▣  TAKE AWAY & DELIVERY",false);
+        Button fast=nav("⚡  FAST SALES",false);fast.setOnAction(e->{app.startOrder(null);app.showSales();});
+        Button reservations=nav("▤  RESERVATIONS",false);reservations.setOnAction(e->ScreenUtil.info("No reservations are currently recorded."));
+        HBox topNav=new HBox(12,floors,takeaway,fast,reservations);topNav.getChildren().forEach(n->HBox.setHgrow(n,Priority.ALWAYS));
+        HBox controls=new HBox(12,new Label("Floor:"),floorButtons);controls.setAlignment(Pos.CENTER_LEFT);
+        tiles.setPrefColumns(6);tiles.setPadding(new Insets(8));
+        ScrollPane scroll=new ScrollPane(tiles);scroll.setFitToWidth(true);scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        VBox body=new VBox(18,topNav,controls,scroll);body.setPadding(new Insets(18));VBox.setVgrow(scroll,Priority.ALWAYS);
+        loadTables();return ScreenUtil.shell(app,"Tables",body);
+    }
+
+    private void buildFloorButtons(){
+        ToggleGroup group=new ToggleGroup();
+        for(String floor:app.db().floors()){
+            ToggleButton button=new ToggleButton(floor);button.setToggleGroup(group);button.getStyleClass().add("floor-button");ScreenUtil.addSubtleHover(button);
+            button.setOnAction(e->{selectedFloor=floor;loadTables();});floorButtons.getChildren().add(button);
+            if(selectedFloor==null){selectedFloor=floor;button.setSelected(true);}
+        }
+    }
+
+    private Button nav(String text,boolean selected){Button button=new Button(text);button.getStyleClass().add(selected?"top-nav-selected":"top-nav-button");button.setMaxWidth(Double.MAX_VALUE);ScreenUtil.addSubtleHover(button);return button;}
+
+    private void loadTables(){
+        tiles.getChildren().clear();if(selectedFloor==null)return;
+        for(DiningTable table:app.db().tables(selectedFloor)){
+            Label name=new Label(table.name());name.getStyleClass().add("table-name");
+            Label seats=new Label("●  "+table.seats()+" seats");
+            Label state=new Label(table.occupied()?"Open order #"+table.openOrderId():"Available");
+            VBox card=new VBox(9,name,seats,state);card.setAlignment(Pos.CENTER);card.setPrefSize(185,135);card.setUserData(table);
+            card.getStyleClass().addAll("table-card",table.occupied()?"table-card-occupied":"table-card-available");
+            addTableHoverAnimation(card);tiles.getChildren().add(card);
+        }
+    }
+
+    /** Installs one reusable animation set per card; no animation is allocated while hovering. */
+    void addTableHoverAnimation(Node card){
+        boolean occupied=card.getStyleClass().contains("table-card-occupied");
+        Color normalShadow=Color.rgb(20,15,24,.28);DropShadow shadow=new DropShadow(BlurType.GAUSSIAN,normalShadow,10,.08,0,4);card.setEffect(shadow);card.setCursor(Cursor.HAND);
+        Timeline hoverIn=new Timeline(new KeyFrame(Duration.millis(175),
+                new KeyValue(card.scaleXProperty(),1.04,Interpolator.EASE_BOTH),new KeyValue(card.scaleYProperty(),1.04,Interpolator.EASE_BOTH),
+                new KeyValue(shadow.radiusProperty(),20,Interpolator.EASE_BOTH),new KeyValue(shadow.spreadProperty(),.13,Interpolator.EASE_BOTH),new KeyValue(shadow.offsetYProperty(),6,Interpolator.EASE_BOTH)));
+        Timeline hoverOut=new Timeline(new KeyFrame(Duration.millis(175),
+                new KeyValue(card.scaleXProperty(),1,Interpolator.EASE_BOTH),new KeyValue(card.scaleYProperty(),1,Interpolator.EASE_BOTH),
+                new KeyValue(shadow.radiusProperty(),10,Interpolator.EASE_BOTH),new KeyValue(shadow.spreadProperty(),.08,Interpolator.EASE_BOTH),new KeyValue(shadow.offsetYProperty(),4,Interpolator.EASE_BOTH)));
+        BooleanProperty opening=new SimpleBooleanProperty(false);
+        Timeline press=new Timeline(new KeyFrame(Duration.millis(55),new KeyValue(card.scaleXProperty(),.97,Interpolator.EASE_BOTH),new KeyValue(card.scaleYProperty(),.97,Interpolator.EASE_BOTH)));
+        Timeline release=new Timeline(new KeyFrame(Duration.millis(55),new KeyValue(card.scaleXProperty(),1,Interpolator.EASE_BOTH),new KeyValue(card.scaleYProperty(),1,Interpolator.EASE_BOTH)));
+        release.setOnFinished(done->{DiningTable table=(DiningTable)card.getUserData();app.startOrder(table);app.showSales();});
+        card.setOnMouseEntered(e->{if(opening.get())return;hoverOut.stop();hoverIn.playFromStart();card.setStyle("-fx-border-color:"+(occupied?"#86e495":"#9b24f5")+";-fx-border-width:2;");});
+        card.setOnMouseExited(e->{if(opening.get())return;hoverIn.stop();hoverOut.playFromStart();card.setStyle("");});
+        card.setOnMousePressed(e->{if(e.getButton()!=MouseButton.PRIMARY||opening.get())return;opening.set(true);hoverIn.stop();hoverOut.stop();card.getStyleClass().add("table-card-selected");card.setStyle("-fx-border-color:#6f0fb4;-fx-border-width:2;");press.playFromStart();});
+        card.setOnMouseReleased(e->{if(e.getButton()!=MouseButton.PRIMARY||!opening.get())return;press.stop();release.playFromStart();});
+    }
+}
