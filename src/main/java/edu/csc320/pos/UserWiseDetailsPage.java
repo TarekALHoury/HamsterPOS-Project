@@ -20,7 +20,7 @@ public class UserWiseDetailsPage {
     private final StackPane host=new StackPane();
     private int register,userId;
 
-    public UserWiseDetailsPage(AppState app){this.app=app;store=app.db().registers();history=new EditSalesPage(app);tickets=history.registerTable(host);}
+    public UserWiseDetailsPage(AppState app){this.app=app;store=app.db().registers();history=new EditSalesPage(app);tickets=history.registerTable(host,this::showUser);}
     public Parent view(int selected){
         register=selected;number.setText(Integer.toString(selected));number.setPromptText("Register number");number.setPrefWidth(110);
         Button search=ScreenUtil.primary("Search");search.setOnAction(e->search());

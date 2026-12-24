@@ -11,6 +11,8 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.*;
 import javafx.scene.shape.SVGPath;
+import javafx.print.PrinterJob;
+import javafx.scene.transform.Scale;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -34,6 +36,7 @@ public class EditSalesPage {
     private boolean tableMode;
     private boolean openRowsOnSingleClick;
     private StackPane externalReceiptHost;
+    private Runnable externalRefresh;
 
     public EditSalesPage(AppState app){this.app=app;}
 
@@ -152,9 +155,15 @@ public class EditSalesPage {
             if(totals.change()!=null)receipt.getChildren().add(amountRow(new Label("Change (USD base)"),app.usd(totals.change())));
             ScrollPane scroll=new ScrollPane(receipt);scroll.setFitToWidth(true);scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);scroll.getStyleClass().add("history-scroll");VBox.setVgrow(scroll,Priority.ALWAYS);
             HBox footer=new HBox(10);footer.setAlignment(Pos.CENTER_LEFT);
-            if(preview){Button details=ScreenUtil.primary("Order details");details.setOnAction(e->{host.getChildren().remove(overlay);openReceipt(sale,false);});footer.getChildren().add(details);}
-            else {Button refund=new Button("Refund sale"),voidButton=new Button("Void sale");refund.getStyleClass().add("danger-button");voidButton.getStyleClass().add("danger-button");boolean completed=sale.status().equals("COMPLETED");refund.setDisable(!completed);voidButton.setDisable(!completed);
-                refund.setOnAction(e->confirmAction(sale,true,host,overlay,refund,voidButton));voidButton.setOnAction(e->confirmAction(sale,false,host,overlay,refund,voidButton));footer.getChildren().addAll(refund,voidButton);}
+            if(preview){
+                Button details=ScreenUtil.primary("Order Details");details.setOnAction(e->{host.getChildren().remove(overlay);openReceipt(sale,false);});
+                Button reprint=new Button("Reprint");reprint.setOnAction(e->reprint(receipt,host,reprint));
+                footer.getChildren().addAll(details,reprint);
+            }else if(sale.status().equals("COMPLETED")){
+                Button refund=new Button("Refund Sale"),voidButton=new Button("Void Sale");refund.getStyleClass().add("danger-button");voidButton.getStyleClass().add("danger-button");
+                refund.setOnAction(e->confirmAction(sale,true,host,overlay,refund,voidButton));voidButton.setOnAction(e->confirmAction(sale,false,host,overlay,refund,voidButton));footer.getChildren().addAll(refund,voidButton);
+                Button edit=new Button("Edit Ticket");edit.setOnAction(e->{host.getChildren().remove(overlay);openTicketEditor(sale,host);});footer.getChildren().add(edit);
+            }
             footer.getChildren().addAll(spacer(),close);
             VBox modal=ScreenUtil.card(header,scroll,footer);modal.getStyleClass().addAll("history-page","history-receipt-modal");modal.setMaxWidth(760);modal.setPrefHeight(690);modal.maxHeightProperty().bind(host.heightProperty().subtract(48));modal.setMinHeight(0);
             overlay.getChildren().add(modal);overlay.setOnKeyPressed(e->{if(e.getCode()==KeyCode.ESCAPE){host.getChildren().remove(overlay);e.consume();}});host.getChildren().add(overlay);close.requestFocus();
@@ -163,15 +172,108 @@ public class EditSalesPage {
     public void showReceipt(int orderId){orders.stream().filter(s->s.id()==orderId).findFirst().ifPresent(s->openReceipt(s,false));}
     public void showReceiptOn(SaleSummary sale,StackPane host){externalReceiptHost=host;openReceipt(sale,false);}
     /** Shared Order History table for register and cashier ticket lists. */
-    public TableView<SaleSummary> registerTable(StackPane host){externalReceiptHost=host;openRowsOnSingleClick=true;buildTable();return table;}
+    public TableView<SaleSummary> registerTable(StackPane host){return registerTable(host,null);}
+    public TableView<SaleSummary> registerTable(StackPane host,Runnable refresh){externalReceiptHost=host;externalRefresh=refresh;openRowsOnSingleClick=true;buildTable();return table;}
     public VBox registerCard(SaleSummary sale,StackPane host){VBox card=orderCard(sale);card.prefWidthProperty().unbind();card.setPrefWidth(280);card.setOnMouseClicked(e->{if(e.getButton()==MouseButton.PRIMARY)showReceiptOn(sale,host);});HBox footer=(HBox)card.getChildren().get(4);Button preview=(Button)footer.getChildren().get(2);preview.setOnAction(e->{externalReceiptHost=host;openReceipt(sale,true);});return card;}
     private Label muted(String text){Label label=wrapped(text);label.getStyleClass().add("history-muted");return label;}
     private HBox amountRow(Label title,String value){Label amount=new Label(value);amount.setMinWidth(Region.USE_PREF_SIZE);title.setMinWidth(0);title.setWrapText(true);HBox row=new HBox(12,title,spacer(),amount);row.setAlignment(Pos.TOP_LEFT);return row;}
     private void confirmAction(SaleSummary sale,boolean refund,StackPane host,StackPane overlay,Button refundButton,Button voidButton){
         ScreenUtil.confirmInApp(refund?"Refund order?":"Void order?",(refund?"Refund order #":"Void order #")+sale.id()+(refund?" in full?":"? The audit record will be preserved."),refund?"Refund":"Void",()->{
             refundButton.setDisable(true);voidButton.setDisable(true);
-            try{if(refund)app.db().refund(sale.id(),"Customer refund",app.user());else app.db().voidSale(sale.id());host.getChildren().remove(overlay);load();orders.stream().filter(s->s.id()==sale.id()).findFirst().ifPresent(s->openReceipt(s,false));}
+            try{if(refund)app.db().refund(sale.id(),"Customer refund",app.user());else app.db().voidSale(sale.id());host.getChildren().remove(overlay);if(externalRefresh!=null)externalRefresh.run();else load();app.db().sales("").stream().filter(s->s.id()==sale.id()).findFirst().ifPresent(s->openReceipt(s,false));}
             catch(Exception ex){refundButton.setDisable(false);voidButton.setDisable(false);ScreenUtil.error(ex.getMessage());}
         });
+    }
+    private void reprint(VBox receipt,StackPane host,Button button){
+        button.setDisable(true);
+        try{
+            PrinterJob job=PrinterJob.createPrinterJob();
+            if(job==null){ScreenUtil.error("No printer is available. The receipt remains open for preview.");return;}
+            if(job.showPrintDialog(host.getScene().getWindow())){
+                receipt.applyCss();receipt.layout();
+                double width=receipt.getLayoutBounds().getWidth(),height=receipt.getLayoutBounds().getHeight();
+                var page=job.getJobSettings().getPageLayout();
+                double fit=Math.min(1,Math.min(page.getPrintableWidth()/Math.max(1,width),page.getPrintableHeight()/Math.max(1,height)));
+                Scale scale=new Scale(fit,fit);receipt.getTransforms().add(scale);
+                try{if(job.printPage(receipt))job.endJob();else ScreenUtil.error("Could not print this receipt.");}
+                finally{receipt.getTransforms().remove(scale);}
+            }
+        }catch(Exception ex){ScreenUtil.error("Could not print this receipt: "+ex.getMessage());}
+        finally{button.setDisable(false);}
+    }
+    private void openTicketEditor(SaleSummary sale,StackPane host){
+        try{
+            List<CartItem> original=app.db().ticketCart(sale.id());
+            if(original.size()!=app.db().saleLines(sale.id()).size())throw new IllegalStateException("A product on this ticket is no longer available for editing.");
+            List<Product> products=new ArrayList<>(app.db().products(true));
+            for(CartItem item:original)if(products.stream().noneMatch(p->p.id()==item.product().id()))products.add(item.product());
+            StackPane overlay=new StackPane();overlay.setId("history-ticket-editor-overlay");overlay.getStyleClass().add("modal-overlay");
+            VBox rows=new VBox(10);List<TicketLineEditor> editors=new ArrayList<>();
+            for(CartItem item:original){TicketLineEditor row=new TicketLineEditor(item,products);editors.add(row);rows.getChildren().add(row.view);row.remove.setOnAction(e->{editors.remove(row);rows.getChildren().remove(row.view);});}
+            Button add=ScreenUtil.primary("+ Add Product");add.setOnAction(e->{TicketLineEditor row=new TicketLineEditor(null,products);editors.add(row);rows.getChildren().add(row.view);row.remove.setOnAction(action->{editors.remove(row);rows.getChildren().remove(row.view);});});
+            TextField orderDiscount=new TextField(String.format(Locale.US,"%.2f",app.db().receiptTotals(sale.id()).discount()));orderDiscount.setPromptText("0.00");orderDiscount.setMaxWidth(130);
+            HBox discountRow=new HBox(10,new Label("Order discount"),orderDiscount);discountRow.setAlignment(Pos.CENTER_LEFT);
+            Label note=wrapped("The corrected total must match the original paid amount ("+app.primaryMoney(sale.total())+"). Payments and closed register totals stay unchanged.");note.getStyleClass().add("history-muted");
+            VBox content=new VBox(12,note,rows,add,discountRow);ScrollPane scroll=new ScrollPane(content);scroll.setFitToWidth(true);scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);scroll.getStyleClass().add("history-scroll");VBox.setVgrow(scroll,Priority.ALWAYS);
+            Button cancel=new Button("Cancel"),save=ScreenUtil.primary("Save Correction");cancel.setOnAction(e->host.getChildren().remove(overlay));
+            save.setOnAction(e->{try{
+                List<CartItem> corrected=new ArrayList<>();for(TicketLineEditor row:editors)corrected.add(row.item());
+                double discount=orderDiscount.getText().isBlank()?0:ScreenUtil.number(orderDiscount.getText(),"Order discount");
+                app.db().correctPaidTicket(sale.id(),app.user(),corrected,discount);
+                host.getChildren().remove(overlay);if(externalRefresh!=null)externalRefresh.run();else load();
+                app.db().sales("").stream().filter(s->s.id()==sale.id()).findFirst().ifPresent(s->openReceipt(s,false));
+            }catch(Exception ex){ScreenUtil.error(ex.getMessage());}});
+            HBox footer=new HBox(10,cancel,spacer(),save);footer.setAlignment(Pos.CENTER_LEFT);
+            VBox modal=ScreenUtil.card(ScreenUtil.heading("Edit Ticket #"+sale.id()),scroll,footer);modal.getStyleClass().addAll("history-page","history-receipt-modal");modal.setMaxWidth(760);modal.setPrefHeight(690);modal.maxHeightProperty().bind(host.heightProperty().subtract(48));modal.setMinHeight(0);
+            overlay.getChildren().add(modal);overlay.setOnKeyPressed(e->{if(e.getCode()==KeyCode.ESCAPE){host.getChildren().remove(overlay);e.consume();}});host.getChildren().add(overlay);
+        }catch(Exception ex){ScreenUtil.error("Could not edit ticket: "+ex.getMessage());}
+    }
+    private final class TicketLineEditor {
+        final VBox view=new VBox(8);
+        final ComboBox<Product> product=new ComboBox<>();
+        final Spinner<Integer> quantity=new Spinner<>(1,999,1);
+        final TextField discount=new TextField();
+        final Button remove=new Button("Remove");
+        final VBox options=new VBox(5);
+        final Map<AddOn,CheckBox> choices=new LinkedHashMap<>();
+        final CartItem original;
+        TicketLineEditor(CartItem original,List<Product> products){
+            this.original=original;view.getStyleClass().add("history-receipt-line");
+            product.getItems().setAll(products);product.setPromptText("Choose product");product.setMaxWidth(Double.MAX_VALUE);HBox.setHgrow(product,Priority.ALWAYS);
+            quantity.setEditable(false);quantity.setPrefWidth(95);quantity.setMaxWidth(95);
+            discount.setPromptText("0.00");discount.setPrefWidth(105);discount.setMaxWidth(105);
+            if(original!=null){product.getItems().stream().filter(p->p.id()==original.product().id()).findFirst().ifPresent(product::setValue);quantity.getValueFactory().setValue(original.quantity());discount.setText(String.format(Locale.US,"%.2f",original.discount()));}
+            product.valueProperty().addListener((o,a,b)->buildOptions(b,Set.of()));
+            if(product.getValue()!=null){Set<String> selected=new HashSet<>();for(AddOn option:original.options())selected.add(option.name());buildOptions(product.getValue(),selected);}
+            remove.getStyleClass().add("danger-button");HBox fields=new HBox(8,product,quantity,discount,remove);fields.setAlignment(Pos.CENTER_LEFT);
+            HBox labels=new HBox(8,new Label("Product"),spacer(),new Label("Quantity"),new Label("Discount"),new Label(""));
+            view.getChildren().addAll(labels,fields,options);
+        }
+        void buildOptions(Product chosen,Set<String> selected){
+            choices.clear();options.getChildren().clear();if(chosen==null)return;
+            for(AddOn addOn:app.db().addOnsForProduct(chosen.id())){
+                CheckBox box=new CheckBox(addOn.name()+"  +"+app.primaryMoney(addOn.price()));box.setSelected(selected.contains(addOn.name()));choices.put(addOn,box);options.getChildren().add(box);
+                if(new CustomizationStore(app.db()).group(addOn.groupName()).single())box.selectedProperty().addListener((o,a,b)->{if(b)choices.forEach((other,choice)->{if(other!=addOn&&other.groupName().equals(addOn.groupName()))choice.setSelected(false);});});
+            }
+            if(original!=null&&chosen.id()==original.product().id())for(AddOn old:original.options())if(choices.keySet().stream().noneMatch(a->a.name().equals(old.name()))){CheckBox box=new CheckBox(old.name()+" (saved option)");box.setSelected(true);choices.put(old,box);options.getChildren().add(box);}
+        }
+        CartItem item(){
+            Product chosen=product.getValue();if(chosen==null)throw new IllegalArgumentException("Choose a product for every ticket line.");
+            int count=quantity.getValue();
+            List<AddOn> selected=choices.entrySet().stream().filter(e->e.getValue().isSelected()).map(Map.Entry::getKey).toList();
+            CustomizationStore groups=new CustomizationStore(app.db());
+            for(String group:choices.keySet().stream().map(AddOn::groupName).filter(name->!name.isBlank()).distinct().toList()){
+                long selectedCount=selected.stream().filter(a->a.groupName().equals(group)).count();
+                CustomizationStore.Group setting=groups.group(group);
+                if(setting.required()&&selectedCount==0)throw new IllegalArgumentException("Choose an option from "+group+".");
+                if(setting.single()&&selectedCount>1)throw new IllegalArgumentException("Choose only one option from "+group+".");
+            }
+            boolean same=original!=null&&chosen.id()==original.product().id()
+                &&selected.size()==original.options().size()
+                &&new HashSet<>(selected.stream().map(AddOn::name).toList()).equals(new HashSet<>(original.options().stream().map(AddOn::name).toList()));
+            CartItem item=same?new CartItem(chosen,count,selected,original.unitPrice()):new CartItem(chosen,count,selected);
+            double value=discount.getText().isBlank()?0:ScreenUtil.number(discount.getText(),"Item discount");
+            if(!Double.isFinite(value)||value<0||value>item.subtotal())throw new IllegalArgumentException("Enter a valid item discount.");item.setDiscount(value);return item;
+        }
     }
 }

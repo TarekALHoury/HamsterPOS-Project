@@ -42,6 +42,8 @@ public class Database implements AutoCloseable {
                 s.executeUpdate("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)");
                 s.executeUpdate("CREATE TABLE IF NOT EXISTS customers(id INTEGER PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1)");
                 s.executeUpdate("CREATE TABLE IF NOT EXISTS sale_payments(id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id), method TEXT NOT NULL CHECK(method IN ('CASH','CARD')), currency TEXT NOT NULL CHECK(currency IN ('USD','LBP')), amount TEXT NOT NULL, base_amount TEXT NOT NULL, exchange_rate TEXT NOT NULL)");
+                s.executeUpdate("CREATE TABLE IF NOT EXISTS ticket_revisions(id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id), user_id INTEGER REFERENCES users(id), changed_at TEXT NOT NULL, corrected_subtotal REAL NOT NULL, corrected_discount REAL NOT NULL)");
+                s.executeUpdate("CREATE TABLE IF NOT EXISTS ticket_revision_lines(id INTEGER PRIMARY KEY, revision_id INTEGER NOT NULL REFERENCES ticket_revisions(id), product_id INTEGER REFERENCES products(id), product_name TEXT NOT NULL, quantity INTEGER NOT NULL, unit_price REAL NOT NULL, options TEXT, discount REAL NOT NULL)");
             }
             addColumnIfMissing("categories","display_order","INTEGER NOT NULL DEFAULT 0");
             addColumnIfMissing("products","description","TEXT NOT NULL DEFAULT ''");
@@ -156,7 +158,10 @@ public class Database implements AutoCloseable {
     private int insertOrder(User user,DiningTable table)throws SQLException{try(PreparedStatement p=connection.prepareStatement("INSERT INTO orders(user_id,table_id,created_at) VALUES(?,?,?)",Statement.RETURN_GENERATED_KEYS)){p.setInt(1,user.id());if(table==null)p.setNull(2,Types.INTEGER);else p.setInt(2,table.id());p.setString(3,now());p.executeUpdate();try(ResultSet r=p.getGeneratedKeys()){if(r.next())return r.getInt(1);}throw new SQLException("No order id");}}
     private void insertLines(int id,List<CartItem> cart)throws SQLException{try(PreparedStatement p=connection.prepareStatement("INSERT INTO order_items(order_id,product_id,product_name,quantity,unit_price,options,discount) VALUES(?,?,?,?,?,?,?)")){for(CartItem i:cart){p.setInt(1,id);p.setInt(2,i.product().id());p.setString(3,i.product().name());p.setInt(4,i.quantity());p.setDouble(5,i.unitPrice());p.setString(6,i.optionText());p.setDouble(7,i.discount());p.addBatch();}p.executeBatch();}}
     private void updateOrderTotals(int id,double subtotal,double orderDiscount,Integer customerId){double itemDiscounts=scalar("SELECT COALESCE(SUM(discount),0) FROM order_items WHERE order_id="+id);double total=Math.max(0,subtotal-itemDiscounts-orderDiscount);execute("UPDATE orders SET subtotal=?,discount=?,total=?,customer_id=? WHERE id=?",subtotal,orderDiscount,total,customerId,id);}
-    public List<CartItem> loadCart(int orderId){List<CartItem> out=new ArrayList<>();Map<String,AddOn> known=new HashMap<>();for(AddOn a:allAddOns())known.put(a.name(),a);try(PreparedStatement p=connection.prepareStatement("SELECT oi.*,p.category_id,p.price,p.stock,p.low_stock_at,p.active,p.track_stock FROM order_items oi JOIN products p ON p.id=oi.product_id WHERE order_id=?")){p.setInt(1,orderId);try(ResultSet r=p.executeQuery()){while(r.next()){Product product=new Product(r.getInt("product_id"),r.getInt("category_id"),r.getString("product_name"),r.getDouble("price"),r.getInt("stock"),r.getInt("low_stock_at"),r.getBoolean("active"),r.getBoolean("track_stock"));List<AddOn> selected=new ArrayList<>();String optionText=r.getString("options");if(optionText!=null&&!optionText.isBlank())for(String name:optionText.split(", ")){selected.add(new AddOn(0,"",name,0,false));}out.add(new CartItem(product,r.getInt("quantity"),selected,r.getDouble("unit_price"),r.getDouble("discount")));}}return out;}catch(Exception e){throw failure(e);}}
+    public List<CartItem> loadCart(int orderId){return cartLines("SELECT oi.*,p.category_id,p.price,p.stock,p.low_stock_at,p.active,p.track_stock FROM order_items oi JOIN products p ON p.id=oi.product_id WHERE order_id=?",orderId);}
+    public List<CartItem> ticketCart(int orderId){int revision=latestTicketRevision(orderId);return revision==0?loadCart(orderId):cartLines("SELECT oi.*,p.category_id,p.price,p.stock,p.low_stock_at,p.active,p.track_stock FROM ticket_revision_lines oi JOIN products p ON p.id=oi.product_id WHERE revision_id=?",revision);}
+    private List<CartItem> cartLines(String sql,int id){List<CartItem> out=new ArrayList<>();try(PreparedStatement p=connection.prepareStatement(sql)){p.setInt(1,id);try(ResultSet r=p.executeQuery()){while(r.next()){Product product=new Product(r.getInt("product_id"),r.getInt("category_id"),r.getString("product_name"),r.getDouble("price"),r.getInt("stock"),r.getInt("low_stock_at"),r.getBoolean("active"),r.getBoolean("track_stock"));List<AddOn> selected=new ArrayList<>();String optionText=r.getString("options");if(optionText!=null&&!optionText.isBlank())for(String name:optionText.split(", "))selected.add(new AddOn(0,"",name,0,false));out.add(new CartItem(product,r.getInt("quantity"),selected,r.getDouble("unit_price"),r.getDouble("discount")));}}return out;}catch(Exception e){throw failure(e);}}
+    private int latestTicketRevision(int orderId){try(PreparedStatement p=connection.prepareStatement("SELECT COALESCE(MAX(id),0) FROM ticket_revisions WHERE order_id=?")){p.setInt(1,orderId);try(ResultSet r=p.executeQuery()){return r.next()?r.getInt(1):0;}}catch(Exception ex){throw failure(ex);}}
     public OrderState loadOrderState(int orderId){try(PreparedStatement p=connection.prepareStatement("SELECT o.discount,c.id,c.name,c.phone FROM orders o LEFT JOIN customers c ON c.id=o.customer_id WHERE o.id=?")){p.setInt(1,orderId);try(ResultSet r=p.executeQuery()){if(!r.next())return new OrderState(0,null);Customer c=r.getObject(2)==null?null:new Customer(r.getInt(2),r.getString(3),r.getString(4));return new OrderState(r.getDouble(1),c);}}catch(Exception e){throw failure(e);}}
     public void cancelOpenOrder(int orderId,int tableId){try{connection.setAutoCommit(false);execute("DELETE FROM order_items WHERE order_id=?",orderId);execute("DELETE FROM orders WHERE id=? AND status='OPEN'",orderId);execute("UPDATE dining_tables SET occupied=0,open_order_id=NULL WHERE id=?",tableId);connection.commit();}catch(Exception e){rollback();throw failure(e);}finally{autoCommit();}}
     public int completeSale(User user,DiningTable table,List<CartItem> cart,Integer orderId,double received,double orderDiscount,Integer customerId){
@@ -215,12 +220,52 @@ public class Database implements AutoCloseable {
             p.setInt(1,orderId);
             try(ResultSet r=p.executeQuery()){
                 if(!r.next())throw new IllegalArgumentException("This order is no longer available.");
-                return new ReceiptTotals(r.getDouble(1),r.getDouble(2),r.getString(3),nullableAmount(r,4),nullableAmount(r,5),nullableAmount(r,6));
+                double subtotal=r.getDouble(1),discount=r.getDouble(2);
+                try(PreparedStatement revision=connection.prepareStatement("SELECT corrected_subtotal,corrected_discount FROM ticket_revisions WHERE order_id=? ORDER BY id DESC LIMIT 1")){
+                    revision.setInt(1,orderId);try(ResultSet current=revision.executeQuery()){if(current.next()){subtotal=current.getDouble(1);discount=current.getDouble(2);}}}
+                return new ReceiptTotals(subtotal,discount,r.getString(3),nullableAmount(r,4),nullableAmount(r,5),nullableAmount(r,6));
             }
         }catch(SQLException e){throw failure(e);}
     }
     private Double nullableAmount(ResultSet r,int column)throws SQLException{double value=r.getDouble(column);return r.wasNull()?null:value;}
-    public List<SaleLine> saleLines(int orderId){List<SaleLine> out=new ArrayList<>();try(PreparedStatement p=connection.prepareStatement("SELECT product_name,quantity,unit_price,options,discount FROM order_items WHERE order_id=?")){p.setInt(1,orderId);try(ResultSet r=p.executeQuery()){while(r.next())out.add(new SaleLine(r.getString(1),r.getInt(2),r.getDouble(3),r.getString(4),r.getDouble(5)));}return out;}catch(Exception e){throw failure(e);}}
+    public List<SaleLine> saleLines(int orderId){List<SaleLine> out=new ArrayList<>();int revision=latestTicketRevision(orderId);String sql=revision==0?"SELECT product_name,quantity,unit_price,options,discount FROM order_items WHERE order_id=?":"SELECT product_name,quantity,unit_price,options,discount FROM ticket_revision_lines WHERE revision_id=?";try(PreparedStatement p=connection.prepareStatement(sql)){p.setInt(1,revision==0?orderId:revision);try(ResultSet r=p.executeQuery()){while(r.next())out.add(new SaleLine(r.getString(1),r.getInt(2),r.getDouble(3),r.getString(4),r.getDouble(5)));}return out;}catch(Exception e){throw failure(e);}}
+    /** Correct paid ticket contents without changing its total, payments, or original register. */
+    public void correctPaidTicket(int orderId,User editor,List<CartItem> corrected,double orderDiscount){
+        if(corrected.isEmpty())throw new IllegalArgumentException("A ticket needs at least one product.");
+        if(editor==null)throw new IllegalStateException("Sign in before editing a ticket.");
+        try{
+            connection.setAutoCommit(false);
+            double originalTotal;
+            try(PreparedStatement p=connection.prepareStatement("SELECT total,status FROM orders WHERE id=?")){
+                p.setInt(1,orderId);try(ResultSet r=p.executeQuery()){
+                    if(!r.next()||!"COMPLETED".equals(r.getString("status")))throw new IllegalStateException("Only paid tickets can be edited.");
+                    originalTotal=r.getDouble("total");
+                }}
+            double subtotal=subtotal(corrected),itemDiscounts=itemDiscounts(corrected);
+            if(!Double.isFinite(orderDiscount)||orderDiscount<0||orderDiscount>subtotal-itemDiscounts+0.0001)throw new IllegalArgumentException("Enter a valid order discount.");
+            double revisedTotal=Math.max(0,subtotal-itemDiscounts-orderDiscount);
+            if(Math.abs(revisedTotal-originalTotal)>0.005)throw new IllegalArgumentException("The corrected total must match the paid amount. Refund the original and make a new sale for a price change.");
+            int revisionId;
+            try(PreparedStatement p=connection.prepareStatement("INSERT INTO ticket_revisions(order_id,user_id,changed_at,corrected_subtotal,corrected_discount) VALUES(?,?,?,?,?)",Statement.RETURN_GENERATED_KEYS)){
+                p.setInt(1,orderId);p.setInt(2,editor.id());p.setString(3,now());p.setDouble(4,subtotal);p.setDouble(5,orderDiscount);p.executeUpdate();
+                try(ResultSet r=p.getGeneratedKeys()){if(!r.next())throw new SQLException("Could not record the ticket correction.");revisionId=r.getInt(1);}}
+            try(PreparedStatement p=connection.prepareStatement("INSERT INTO ticket_revision_lines(revision_id,product_id,product_name,quantity,unit_price,options,discount) VALUES(?,?,?,?,?,?,?)")){
+                for(CartItem item:corrected){p.setInt(1,revisionId);p.setInt(2,item.product().id());p.setString(3,item.product().name());p.setInt(4,item.quantity());p.setDouble(5,item.unitPrice());p.setString(6,item.optionText());p.setDouble(7,item.discount());p.addBatch();}p.executeBatch();}
+            Map<Integer,Integer> changes=new HashMap<>();
+            int previousRevision=0;try(PreparedStatement p=connection.prepareStatement("SELECT id FROM ticket_revisions WHERE order_id=? AND id<? ORDER BY id DESC LIMIT 1")){p.setInt(1,orderId);p.setInt(2,revisionId);try(ResultSet r=p.executeQuery()){if(r.next())previousRevision=r.getInt(1);}}
+            String previousSql=previousRevision==0?"SELECT oi.product_id,oi.quantity,p.track_stock FROM order_items oi JOIN products p ON p.id=oi.product_id WHERE oi.order_id=?":"SELECT oi.product_id,oi.quantity,p.track_stock FROM ticket_revision_lines oi JOIN products p ON p.id=oi.product_id WHERE oi.revision_id=?";
+            try(PreparedStatement p=connection.prepareStatement(previousSql)){
+                p.setInt(1,previousRevision==0?orderId:previousRevision);try(ResultSet r=p.executeQuery()){while(r.next())if(r.getBoolean(3))changes.merge(r.getInt(1),r.getInt(2),Integer::sum);}}
+            for(CartItem item:corrected)if(item.product().trackStock())changes.merge(item.product().id(),-item.quantity(),Integer::sum);
+            for(var entry:changes.entrySet())if(entry.getValue()!=0){
+                try(PreparedStatement p=connection.prepareStatement("UPDATE products SET stock=stock+? WHERE id=? AND stock+?>=0")){
+                    p.setInt(1,entry.getValue());p.setInt(2,entry.getKey());p.setInt(3,entry.getValue());
+                    if(p.executeUpdate()!=1)throw new IllegalStateException("Not enough stock to correct this ticket.");}
+                execute("INSERT INTO inventory_movements(product_id,change_amount,reason,created_at) VALUES(?,?,?,?)",entry.getKey(),entry.getValue(),"Ticket #"+orderId+" correction",now());
+            }
+            connection.commit();
+        }catch(Exception ex){rollback();throw failure(ex);}finally{autoCommit();}
+    }
     public void refund(int orderId,String reason){refund(orderId,reason,null);}
     public void refund(int orderId,String reason,User user){try{connection.setAutoCommit(false);double amount;try(PreparedStatement p=connection.prepareStatement("SELECT total,status FROM orders WHERE id=?")){p.setInt(1,orderId);try(ResultSet r=p.executeQuery()){if(!r.next()||!r.getString("status").equals("COMPLETED"))throw new IllegalStateException("Only completed sales can be refunded.");amount=r.getDouble("total");}}execute("INSERT INTO refunds(order_id,amount,created_at,reason,register_id,user_id) VALUES(?,?,?,?,?,?)",orderId,amount,now(),reason,registers().activeId(),user==null?null:user.id());execute("UPDATE orders SET status='REFUNDED' WHERE id=?",orderId);connection.commit();}catch(Exception e){rollback();throw failure(e);}finally{autoCommit();}}
     public RegisterStore registers(){return new RegisterStore(this);}
