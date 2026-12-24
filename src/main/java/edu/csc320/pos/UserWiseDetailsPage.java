@@ -40,24 +40,21 @@ public class UserWiseDetailsPage {
     private void showUser(){
         for(var node:users.getChildren()){node.getStyleClass().remove("register-user-selected");if(Objects.equals(node.getUserData(),userId))node.getStyleClass().add("register-user-selected");}
         stats.getChildren().clear();tickets.getChildren().clear();RegisterStore.Session session=store.session(register);
-        double salesTotal=0,cash=0,card=0,change=0,refunds=0,cashRefunds=0;int salesCount=0;
+        double salesTotal=0,refunds=0;int salesCount=0;
         Map<Integer,SaleSummary> summaries=new HashMap<>();for(SaleSummary sale:app.db().sales(""))summaries.put(sale.id(),sale);
-        String salesSql="SELECT o.id,o.total,COALESCE(o.change_amount,0),o.payment_method,COALESCE(o.payment_amount,o.total) FROM orders o WHERE o.register_id=? AND (?=0 OR o.user_id=?) ORDER BY o.completed_at DESC,o.id DESC";
+        String salesSql="SELECT o.id,o.total FROM orders o WHERE o.register_id=? AND (?=0 OR o.user_id=?) ORDER BY o.completed_at DESC,o.id DESC";
         try(PreparedStatement p=app.db().connection().prepareStatement(salesSql)){
             p.setInt(1,register);p.setInt(2,userId);p.setInt(3,userId);
             try(ResultSet r=p.executeQuery()){while(r.next()){
                 int orderId=r.getInt(1);salesCount++;salesTotal+=r.getDouble(2);
-                List<Database.SalePayment> payments=app.db().salePayments(orderId);
-                if(payments.isEmpty()){if("CARD".equals(r.getString(4)))card+=r.getDouble(5);else cash+=r.getDouble(5);}else for(var payment:payments){if("CARD".equals(payment.method()))card+=payment.baseAmount().doubleValue();else cash+=payment.baseAmount().doubleValue();}
-                change+=r.getDouble(3);
                 SaleSummary sale=summaries.get(orderId);if(sale!=null)tickets.getChildren().add(history.registerCard(sale,host));
             }}
-            try(PreparedStatement refundQuery=app.db().connection().prepareStatement("SELECT r.amount,r.order_id FROM refunds r WHERE r.register_id=? AND (?=0 OR r.user_id=?)")){
+            try(PreparedStatement refundQuery=app.db().connection().prepareStatement("SELECT r.amount FROM refunds r WHERE r.register_id=? AND (?=0 OR r.user_id=?)")){
                 refundQuery.setInt(1,register);refundQuery.setInt(2,userId);refundQuery.setInt(3,userId);
-                try(ResultSet r=refundQuery.executeQuery()){while(r.next()){double amount=r.getDouble(1);refunds+=amount;List<Database.SalePayment> original=app.db().salePayments(r.getInt(2));if(original.isEmpty()){Database.ReceiptTotals totals=app.db().receiptTotals(r.getInt(2));if(!"CARD".equals(totals.method()))cashRefunds+=amount;}else{double paid=original.stream().mapToDouble(x->x.baseAmount().doubleValue()).sum();double cashPaid=original.stream().filter(x->"CASH".equals(x.method())).mapToDouble(x->x.baseAmount().doubleValue()).sum();if(paid>0)cashRefunds+=amount*cashPaid/paid;}}}
+                try(ResultSet r=refundQuery.executeQuery()){while(r.next())refunds+=r.getDouble(1);}
             }
         }catch(Exception ex){error.setText("Could not load register details: "+ex.getMessage());}
         String name=userId==0?"All Users":users.getChildren().stream().filter(n->Objects.equals(n.getUserData(),userId)).map(n->((Button)n).getText()).findFirst().orElse("User");
-        stats.getChildren().addAll(ScreenUtil.heading(name+" · Register "+register),new Label("Opened: "+session.openedAt().replace('T',' ')),new Label("Sales: "+salesCount),new Label("Total sales: "+app.primaryMoney(salesTotal)),new Label("Cash payments: "+app.primaryMoney(cash-change)),new Label("Card payments: "+app.primaryMoney(card)),new Label("Refunds: "+app.primaryMoney(refunds)),new Label("Net cash contribution: "+app.primaryMoney(cash-change-cashRefunds)));
+        stats.getChildren().addAll(ScreenUtil.heading(name+" · Register "+register),new Label("Opened: "+session.openedAt().replace('T',' ')),new Label("Sales: "+salesCount),new Label("Total sales: "+app.primaryMoney(salesTotal)),new Label("Refunds: "+app.primaryMoney(refunds)));
     }
 }
