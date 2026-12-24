@@ -32,6 +32,7 @@ public class EditSalesPage {
     private final List<SaleSummary> orders=new ArrayList<>();
     private ScrollPane gridScroll;
     private boolean tableMode;
+    private boolean openRowsOnSingleClick;
     private StackPane externalReceiptHost;
 
     public EditSalesPage(AppState app){this.app=app;}
@@ -104,10 +105,10 @@ public class EditSalesPage {
     private void buildTable(){
         table.setId("history-table");table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);table.setPlaceholder(new Label("No orders match these filters."));
         column("Order",s->"#"+s.id(),90);column("Date / time",s->DATE.format(s.time()),190);column("Cashier",SaleSummary::cashier,130);column("Floor / Table",this::location,170);column("Customer",SaleSummary::customer,140);column("Total",s->app.primaryMoney(s.total()),110);column("Status",this::status,100);
-        table.setRowFactory(t->{TableRow<SaleSummary> row=new TableRow<>();row.setOnMouseClicked(e->{if(!row.isEmpty()&&e.getButton()==MouseButton.PRIMARY&&e.getClickCount()==2)openReceipt(row.getItem(),false);});return row;});
+        table.setRowFactory(t->{TableRow<SaleSummary> row=new TableRow<>();row.setOnMouseClicked(e->{if(!row.isEmpty()&&e.getButton()==MouseButton.PRIMARY&&(openRowsOnSingleClick||e.getClickCount()==2))openReceipt(row.getItem(),false);});return row;});
         table.setOnKeyPressed(e->{if(e.getCode()==KeyCode.ENTER&&table.getSelectionModel().getSelectedItem()!=null){openReceipt(table.getSelectionModel().getSelectedItem(),false);e.consume();}});
         TableColumn<SaleSummary,SaleSummary> preview=new TableColumn<>("");preview.setSortable(false);preview.setMinWidth(52);preview.setMaxWidth(60);preview.setCellValueFactory(v->new javafx.beans.property.ReadOnlyObjectWrapper<>(v.getValue()));preview.setCellFactory(c->new TableCell<>(){
-            final Button button=new Button("",icon(RECEIPT));{button.getStyleClass().add("history-receipt-button");button.setAccessibleText("Receipt preview");button.setOnAction(e->{if(getItem()!=null)openReceipt(getItem(),true);});}
+            final Button button=new Button("",icon(RECEIPT));{button.getStyleClass().add("history-receipt-button");button.setAccessibleText("Receipt preview");button.setOnAction(e->{if(getItem()!=null)openReceipt(getItem(),true);});button.setOnMouseClicked(e->e.consume());}
             @Override protected void updateItem(SaleSummary s,boolean empty){super.updateItem(s,empty);setGraphic(empty?null:button);}
         });table.getColumns().add(preview);
     }
@@ -159,6 +160,8 @@ public class EditSalesPage {
     }
     public void showReceipt(int orderId){orders.stream().filter(s->s.id()==orderId).findFirst().ifPresent(s->openReceipt(s,false));}
     public void showReceiptOn(SaleSummary sale,StackPane host){externalReceiptHost=host;openReceipt(sale,false);}
+    /** Shared Order History table for register and cashier ticket lists. */
+    public TableView<SaleSummary> registerTable(StackPane host){externalReceiptHost=host;openRowsOnSingleClick=true;buildTable();return table;}
     public VBox registerCard(SaleSummary sale,StackPane host){VBox card=orderCard(sale);card.prefWidthProperty().unbind();card.setPrefWidth(280);card.setOnMouseClicked(e->{if(e.getButton()==MouseButton.PRIMARY)showReceiptOn(sale,host);});HBox footer=(HBox)card.getChildren().get(4);Button preview=(Button)footer.getChildren().get(2);preview.setOnAction(e->{externalReceiptHost=host;openReceipt(sale,true);});return card;}
     private Label muted(String text){Label label=wrapped(text);label.getStyleClass().add("history-muted");return label;}
     private HBox amountRow(Label title,String value){Label amount=new Label(value);amount.setMinWidth(Region.USE_PREF_SIZE);title.setMinWidth(0);title.setWrapText(true);HBox row=new HBox(12,title,spacer(),amount);row.setAlignment(Pos.TOP_LEFT);return row;}
