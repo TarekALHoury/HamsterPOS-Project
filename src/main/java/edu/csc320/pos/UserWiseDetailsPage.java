@@ -26,7 +26,8 @@ public class UserWiseDetailsPage {
         Button search=ScreenUtil.primary("Search");search.setOnAction(e->search());
         Button back=new Button("Back to Close Cash");back.setOnAction(e->app.show(new CloseCashPage(app).view(register),"Close Cash"));
         HBox lookup=new HBox(8,number,search);
-        VBox left=ScreenUtil.card(back,lookup,error,new Label("Users"),users);left.setMinWidth(240);left.setPrefWidth(260);
+        Label registerLabel=new Label("Enter a register number to view its tickets");registerLabel.setWrapText(true);registerLabel.getStyleClass().add("form-label");
+        VBox left=ScreenUtil.card(back,registerLabel,lookup,error,new Label("Users"),users);left.setMinWidth(240);left.setPrefWidth(260);
         tickets.setMinHeight(0);tickets.setMaxHeight(Double.MAX_VALUE);
         VBox right=ScreenUtil.card(stats,ScreenUtil.heading("Tickets"),tickets);HBox.setHgrow(right,Priority.ALWAYS);VBox.setVgrow(tickets,Priority.ALWAYS);right.setMaxWidth(Double.MAX_VALUE);right.setMinWidth(0);
         HBox content=new HBox(16,left,right);content.setPadding(new Insets(18));content.setFillHeight(true);
