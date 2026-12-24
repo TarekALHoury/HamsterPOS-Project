@@ -6,9 +6,11 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.*;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.*;
+import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
 import java.util.Optional;
 
@@ -42,6 +44,14 @@ public final class ScreenUtil {
     public static VBox card(Node... nodes){VBox box=new VBox(12,nodes);box.setPadding(new Insets(18));box.getStyleClass().add("card");return box;}
     public static Label heading(String value){Label l=new Label(value);l.getStyleClass().add("section-title");return l;}
     public static Button primary(String text){Button b=new Button(text);b.getStyleClass().add("primary-button");addSubtleHover(b);return b;}
+    /** JavaFX does not clip TableView's VirtualFlow to CSS background radii. */
+    public static void clipTables(Parent root){
+        for(Node node:root.lookupAll(".table-view"))if(node instanceof TableView<?> table&&table.getProperties().putIfAbsent("rounded-table-clip",Boolean.TRUE)==null){
+            Rectangle clip=new Rectangle();clip.setArcWidth(24);clip.setArcHeight(24);
+            clip.widthProperty().bind(table.widthProperty());clip.heightProperty().bind(table.heightProperty());
+            table.setClip(clip);
+        }
+    }
     /** Small, reusable feedback for ordinary controls. Strong table feedback stays in TablesPage. */
     public static void addSubtleHover(Node node){
         if(node.getProperties().putIfAbsent("subtle-hover-installed",Boolean.TRUE)!=null)return;

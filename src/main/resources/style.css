@@ -239,7 +239,7 @@
     -fx-border-color: -table-border;
     -fx-border-width: 1;
     -fx-border-radius: 12;
-    -fx-padding: 1;
+    -fx-padding: 0;
     -fx-effect: null;
     -fx-focus-color: transparent;
     -fx-faint-focus-color: transparent;
@@ -247,8 +247,14 @@
 }
 .table-view .column-header-background {
     -fx-background-color: -table-header;
-    -fx-background-radius: 11 11 0 0;
+    -fx-background-radius: 12 12 0 0;
     -fx-background-insets: 0;
+}
+.table-view .virtual-flow, .table-view .virtual-flow > .clipped-container,
+.table-view .virtual-flow > .clipped-container > .sheet {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-width: 0;
 }
 .table-view .column-header, .table-view .filler {
     -fx-background-color: transparent;

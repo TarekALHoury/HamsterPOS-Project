@@ -2,10 +2,12 @@ package edu.csc320.pos;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
+import javafx.collections.ListChangeListener;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import javafx.util.Duration;
@@ -83,6 +85,9 @@ public class AppState {
             StackPane appFrame = new StackPane(root);
             appFrame.getStyleClass().add("app-frame");
             scene = new Scene(appFrame, 1180, 760);
+            appFrame.getChildren().addListener((ListChangeListener<javafx.scene.Node>) change ->
+                javafx.application.Platform.runLater(() -> ScreenUtil.clipTables(appFrame)));
+            appFrame.addEventFilter(MouseEvent.MOUSE_ENTERED_TARGET, e -> ScreenUtil.clipTables(appFrame));
             stage.setScene(scene);
             stage.setMinWidth(960);
             stage.setMinHeight(640);
@@ -91,6 +96,8 @@ public class AppState {
         }
         scene.getStylesheets().setAll(Main.class.getResource("/style.css").toExternalForm());
         if (darkMode) scene.getStylesheets().add(Main.class.getResource("/dark.css").toExternalForm());
+        Scene currentScene=scene;
+        javafx.application.Platform.runLater(() -> ScreenUtil.clipTables(currentScene.getRoot()));
         stage.setTitle("Hamster — " + title);
         if (firstPage) stage.show();
     }
