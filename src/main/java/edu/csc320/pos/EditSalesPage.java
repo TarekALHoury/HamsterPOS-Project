@@ -38,23 +38,25 @@ public class EditSalesPage {
     public EditSalesPage(AppState app){this.app=app;}
 
     public Parent view(){
-        search.setId("history-search");search.setPromptText("Search order number, customer or table…");search.setMaxWidth(Double.MAX_VALUE);
-        dateFilter.setId("history-date-filter");dateFilter.getItems().setAll("All Time","Today","Yesterday","Last 7 Days","Last 30 Days","Custom Date Range");dateFilter.setValue("All Time");dateFilter.setPrefWidth(210);
+        search.setId("history-search");search.setPromptText("Search order number, customer or table…");search.setMaxWidth(Double.MAX_VALUE);search.setMinWidth(0);
+        dateFilter.setId("history-date-filter");dateFilter.getItems().setAll("All Time","Today","Yesterday","Last 7 Days","Last 30 Days","Custom Date Range");dateFilter.setValue("All Time");dateFilter.setMinWidth(160);dateFilter.setMaxWidth(210);
         ToggleButton grid=toggle("Grid view","M3 3 H10 V10 H3 Z M14 3 H21 V10 H14 Z M3 14 H10 V21 H3 Z M14 14 H21 V21 H14 Z");
         ToggleButton list=toggle("Table view","M3 4 H21 V20 H3 Z M3 9 H21 M3 14 H21 M9 4 V20");
         ToggleGroup modes=new ToggleGroup();grid.setToggleGroup(modes);list.setToggleGroup(modes);grid.setSelected(true);
         grid.setOnAction(e->{grid.setSelected(true);tableMode=false;showResults();});list.setOnAction(e->{list.setSelected(true);tableMode=true;showResults();});
         HBox views=new HBox(6,grid,list);views.setAlignment(Pos.CENTER_RIGHT);
         HBox toolbar=new HBox(12,search,dateFilter,views);HBox.setHgrow(search,Priority.ALWAYS);toolbar.setAlignment(Pos.CENTER_LEFT);
+        dateFilter.prefWidthProperty().bind(toolbar.widthProperty().multiply(.2));
         from.setId("history-from");to.setId("history-to");
         HBox custom=new HBox(10,new Label("From"),from,new Label("To"),to);custom.setAlignment(Pos.CENTER_LEFT);custom.visibleProperty().bind(dateFilter.valueProperty().isEqualTo("Custom Date Range"));custom.managedProperty().bind(custom.visibleProperty());
         dateError.getStyleClass().add("error-label");dateError.managedProperty().bind(dateError.textProperty().isNotEmpty());dateError.visibleProperty().bind(dateError.managedProperty());
-        cards.setId("history-cards");cards.setPadding(new Insets(8));cards.setAlignment(Pos.TOP_LEFT);cards.setTileAlignment(Pos.TOP_LEFT);cards.setPrefTileHeight(252);
+        cards.setId("history-cards");cards.setPadding(new Insets(8));cards.setAlignment(Pos.TOP_LEFT);cards.setTileAlignment(Pos.TOP_LEFT);cards.setPrefTileHeight(220);
         gridScroll=new ScrollPane(cards);gridScroll.setFitToWidth(true);gridScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);gridScroll.getStyleClass().add("history-scroll");
         cards.prefTileWidthProperty().bind(Bindings.createDoubleBinding(()->{
-            double width=Math.max(1,gridScroll.getViewportBounds().getWidth()-16);
-            int columns=Math.max(1,(int)((width+16)/(280+16)));
-            return Math.max(1,(width-(columns-1)*16)/columns);
+            // Leave a few pixels for layout rounding so the last column never wraps.
+            double usable=Math.max(1,gridScroll.getViewportBounds().getWidth()-24);
+            int columns=Math.max(1,(int)((usable+16)/(270+16)));
+            return Math.max(1,Math.floor((usable-(columns-1)*16)/columns));
         },gridScroll.viewportBoundsProperty()));
         buildTable();count.getStyleClass().add("history-muted");
         VBox body=new VBox(12,toolbar,custom,dateError,count,results);body.setPadding(new Insets(18));body.getStyleClass().add("history-page");VBox.setVgrow(results,Priority.ALWAYS);
@@ -97,7 +99,7 @@ public class EditSalesPage {
         Label total=new Label(app.primaryMoney(sale.total()));total.getStyleClass().add("history-order-total");
         Button preview=new Button("",icon(RECEIPT));preview.getStyleClass().add("history-receipt-button");preview.setAccessibleText("Preview receipt for order "+sale.id());preview.setTooltip(new Tooltip("Receipt preview"));preview.setOnAction(e->openReceipt(sale,true));preview.setOnMouseClicked(e->e.consume());
         HBox footer=new HBox(total,spacer(),preview);footer.setAlignment(Pos.CENTER_LEFT);Region vertical=new Region();VBox.setVgrow(vertical,Priority.ALWAYS);
-        VBox card=new VBox(12,heading,metadata,vertical,new Separator(),footer);card.getStyleClass().add("history-order-card");card.setId("order-card-"+sale.id());card.prefWidthProperty().bind(cards.prefTileWidthProperty());card.setMinWidth(0);card.setMaxWidth(Double.MAX_VALUE);card.setMinHeight(252);card.setPrefHeight(252);card.setMaxHeight(252);card.setFocusTraversable(true);card.setAccessibleText("Order "+sale.id()+", "+status(sale)+", "+app.primaryMoney(sale.total()));
+        VBox card=new VBox(8,heading,metadata,vertical,new Separator(),footer);card.getStyleClass().add("history-order-card");card.setId("order-card-"+sale.id());card.prefWidthProperty().bind(cards.prefTileWidthProperty());card.setMinWidth(0);card.setMaxWidth(Double.MAX_VALUE);card.setMinHeight(220);card.setPrefHeight(220);card.setMaxHeight(220);card.setFocusTraversable(true);card.setAccessibleText("Order "+sale.id()+", "+status(sale)+", "+app.primaryMoney(sale.total()));
         ScreenUtil.addSubtleHover(card);card.setOnMouseClicked(e->{if(e.getButton()==MouseButton.PRIMARY)openReceipt(sale,false);});card.setOnKeyPressed(e->{if(e.getTarget()==card&&(e.getCode()==KeyCode.ENTER||e.getCode()==KeyCode.SPACE)){openReceipt(sale,false);e.consume();}});return card;
     }
     private Label wrapped(String text){Label label=new Label(text);label.setWrapText(true);label.setMaxWidth(Double.MAX_VALUE);return label;}
