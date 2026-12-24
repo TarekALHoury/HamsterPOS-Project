@@ -7,6 +7,7 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.StackPane;
@@ -14,6 +15,8 @@ import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import static edu.csc320.pos.Models.*;
@@ -30,8 +33,12 @@ public class UiSnapshot {
     @Override public void start(Stage stage) throws Exception {
         database = new Database(); database.initialize();
         AppState app = new AppState(stage, database);
+        verifyLogin(stage,app);
         app.setUser(database.authenticate("1234")); app.startOrder(null);
+        database.saveSetting("currency_usd_enabled","true");database.saveSetting("currency_lbp_enabled","true");
+        app.cart().add(new CartItem(database.products(true).get(0),1,java.util.List.of()));
         render(stage, app, 1440, 900, "target/sales-1440x900.png");
+        render(stage, app, 1280, 800, "target/sales-receipt-redesign.png");
         render(stage, app, 1280, 800, "target/sales-1280x800.png");
         renderPage(stage,new ProductsPage(app).view(),1280,800,"target/products-1280x800.png");
         renderPage(stage,new CategoriesPage(app).view(),1280,800,"target/categories-1280x800.png");
@@ -40,8 +47,26 @@ public class UiSnapshot {
         verifyDrawerNavigation(stage,app);
         app.setUser(database.authenticate("1234"));app.startOrder(null);app.showSales();
         verifyInteractions(stage, app);
-        verifyTableAnimations(stage,app,()->{database.close();stage.close();});
+        verifyTableAnimations(stage,app,()->{app.stop();database.close();stage.close();});
     }
+
+    private void verifyLogin(Stage stage,AppState app)throws Exception{
+        app.showLogin();Parent root=stage.getScene().getRoot();Parent login=(Parent)root.lookup(".login-background");
+        if(!stage.getTitle().equals("Hamster — Login")||root.lookup(".header")==null||login==null)throw new IllegalStateException("Login title/header failed");
+        for(char digit:"1234".toCharArray())login.fireEvent(key(String.valueOf(digit),KeyCode.getKeyCode(String.valueOf(digit))));
+        Label indicator=(Label)root.lookup(".pin-indicator");if(indicator==null||!indicator.getText().equals("● ● ● ●"))throw new IllegalStateException("PIN dots did not update");
+        write(root.snapshot(null,null),"target/login-pin-dots.png");
+        login.fireEvent(key("",KeyCode.BACK_SPACE));if(!indicator.getText().equals("● ● ●"))throw new IllegalStateException("Backspace did not remove a PIN dot");
+        while(!indicator.getText().isEmpty())login.fireEvent(key("",KeyCode.BACK_SPACE));
+        for(char digit:"1111".toCharArray())login.fireEvent(key(String.valueOf(digit),KeyCode.getKeyCode(String.valueOf(digit))));login.fireEvent(key("\r",KeyCode.ENTER));
+        Label error=(Label)root.lookup(".error-label");if(error==null||!error.getText().contains("Incorrect PIN")||!indicator.getText().isEmpty())throw new IllegalStateException("Incorrect PIN feedback/reset failed");
+        for(char digit:"1234".toCharArray())login.fireEvent(key(String.valueOf(digit),KeyCode.getKeyCode(String.valueOf(digit))));login.fireEvent(key("\r",KeyCode.ENTER));
+        Parent tables=stage.getScene().getRoot();if(!stage.getTitle().equals("Hamster — Tables")||tables.lookup(".table-card")==null||tables.lookup(".header-clock")==null)throw new IllegalStateException("Correct PIN/table navigation/header failed");
+        write(tables.snapshot(null,null),"target/tables-shared-header.png");
+        System.out.println("Login dots, Backspace, incorrect PIN reset, correct PIN, shared header, and titles passed");
+    }
+
+    private KeyEvent key(String text,KeyCode code){return new KeyEvent(KeyEvent.KEY_PRESSED,text,text,code,false,false,false,false);}
 
     private void render(Stage stage, AppState app, int width, int height, String path) throws Exception {
         renderPage(stage,new SalesPage(app).view(),width,height,path);
@@ -72,6 +97,14 @@ public class UiSnapshot {
         if(app.cart().size()!=1)throw new IllegalStateException("Product selection did not update the cart");
         Button plus=root.lookupAll(".button").stream().filter(n->n instanceof Button b&&b.getText().equals("+")).map(n->(Button)n).findFirst().orElseThrow();plus.fire();
         if(app.cart().get(0).quantity()!=2)throw new IllegalStateException("Quantity adjustment failed");
+        Button discount=root.lookupAll(".button").stream().filter(n->n instanceof Button b&&b.getText().contains("Discount")).map(n->(Button)n).findFirst().orElseThrow();discount.fire();try{write(root.snapshot(null,null),"target/discount-in-app.png");}catch(Exception e){throw new IllegalStateException(e);}
+        Button one=root.lookupAll(".discount-key").stream().filter(n->n instanceof Button b&&b.getText().equals("1")).map(n->(Button)n).findFirst().orElseThrow();Button zero=root.lookupAll(".discount-key").stream().filter(n->n instanceof Button b&&b.getText().equals("0")).map(n->(Button)n).findFirst().orElseThrow();one.fire();zero.fire();Button apply=root.lookupAll(".button").stream().filter(n->n instanceof Button b&&b.getText().equals("Apply")).map(n->(Button)n).findFirst().orElseThrow();apply.fire();
+        if(Math.abs(app.cart().get(0).discount()-app.cart().get(0).subtotal()*.10)>.001)throw new IllegalStateException("Item percentage discount failed");
+        Button assign=root.lookupAll(".receipt-action").stream().filter(n->n instanceof Button b&&b.getText().contains("Assign")).map(n->(Button)n).findFirst().orElseThrow();assign.fire();Parent customerDialog=(Parent)root.lookup(".customer-dialog");var fields=customerDialog.lookupAll(".text-field").stream().filter(n->n instanceof javafx.scene.control.TextField).map(n->(javafx.scene.control.TextField)n).toList();fields.get(1).setText("UI Test Customer");fields.get(2).setText("555-0199");Button create=customerDialog.lookupAll(".button").stream().filter(n->n instanceof Button b&&b.getText().equals("Create customer")).map(n->(Button)n).findFirst().orElseThrow();create.fire();@SuppressWarnings("unchecked") ListView<Customer> customers=(ListView<Customer>)customerDialog.lookup(".list-view");customers.getSelectionModel().select(customers.getItems().stream().filter(c->c.name().equals("UI Test Customer")).findFirst().orElseThrow());Button assignCustomer=customerDialog.lookupAll(".button").stream().filter(n->n instanceof Button b&&b.getText().equals("Assign")).map(n->(Button)n).findFirst().orElseThrow();assignCustomer.fire();if(app.customer()==null||!app.customer().name().equals("UI Test Customer"))throw new IllegalStateException("Customer assignment failed");
+        Button clear=root.lookupAll(".receipt-action").stream().filter(n->n instanceof Button b&&b.getText().contains("Clear")).map(n->(Button)n).findFirst().orElseThrow();clear.fire();
+        try{write(root.snapshot(null,null),"target/clear-cart-popup.png");}catch(Exception ex){throw new IllegalStateException(ex);}
+        int beforeCancel=app.cart().size();Button cancelClear=root.lookupAll(".button").stream().filter(n->n instanceof Button b&&b.getText().equals("Cancel")).map(n->(Button)n).findFirst().orElseThrow();cancelClear.fire();if(app.cart().size()!=beforeCancel)throw new IllegalStateException("Cancel changed the cart");clear.fire();
+        Button confirmClear=root.lookupAll(".button").stream().filter(n->n instanceof Button b&&b.getText().equals("Clear cart")).map(n->(Button)n).findFirst().orElseThrow();confirmClear.fire();confirmClear.fire();if(!app.cart().isEmpty()||app.totalDiscount()!=0)throw new IllegalStateException("Confirmed clear did not reset cart/discounts");
         Button floor=root.lookupAll(".button").stream().filter(n->n instanceof Button b&&b.getText().contains("FLOOR")).map(n->(Button)n).findFirst().orElseThrow();floor.fire();
         if(stage.getScene().getRoot().lookup(".table-card")==null)throw new IllegalStateException("Floor navigation failed");
         System.out.println("UI interactions passed");

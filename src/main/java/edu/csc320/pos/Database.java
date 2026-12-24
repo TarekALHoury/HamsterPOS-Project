@@ -15,6 +15,11 @@ import static edu.csc320.pos.Models.*;
 /** SQLite data layer. Every user value is sent through a prepared statement. */
 public class Database implements AutoCloseable {
     private Connection connection;
+    public double stockPaymentsToday(String direction,boolean registerCash){
+        String sql="SELECT COALESCE(SUM("+(registerCash?"net_cash":"total")+"),0) FROM inventory_settlements WHERE direction=? AND substr(settled_at,1,10)=?"+(registerCash?" AND register_id='MAIN'":"");
+        try(PreparedStatement p=connection.prepareStatement(sql)){p.setString(1,direction);p.setString(2,LocalDate.now().toString());try(ResultSet r=p.executeQuery()){return r.next()?r.getDouble(1):0;}}catch(SQLException e){throw failure(e);}
+    }
+    Connection connection() { return connection; }
     private static final DateTimeFormatter TIME = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
     public void initialize() {
@@ -35,6 +40,8 @@ public class Database implements AutoCloseable {
                 s.executeUpdate("CREATE TABLE IF NOT EXISTS inventory_movements(id INTEGER PRIMARY KEY, product_id INTEGER REFERENCES products(id), change_amount INTEGER NOT NULL, reason TEXT NOT NULL, created_at TEXT NOT NULL)");
                 s.executeUpdate("CREATE TABLE IF NOT EXISTS cash_closes(id INTEGER PRIMARY KEY, close_date TEXT UNIQUE NOT NULL, closed_at TEXT NOT NULL, user_id INTEGER, opening_cash REAL, sales REAL, refunds REAL, expected_cash REAL)");
                 s.executeUpdate("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+                s.executeUpdate("CREATE TABLE IF NOT EXISTS customers(id INTEGER PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1)");
+                s.executeUpdate("CREATE TABLE IF NOT EXISTS sale_payments(id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id), method TEXT NOT NULL CHECK(method IN ('CASH','CARD')), currency TEXT NOT NULL CHECK(currency IN ('USD','LBP')), amount TEXT NOT NULL, base_amount TEXT NOT NULL, exchange_rate TEXT NOT NULL)");
             }
             addColumnIfMissing("categories","display_order","INTEGER NOT NULL DEFAULT 0");
             addColumnIfMissing("products","description","TEXT NOT NULL DEFAULT ''");
@@ -42,8 +49,17 @@ public class Database implements AutoCloseable {
             addColumnIfMissing("products","cost_price","REAL NOT NULL DEFAULT 0");
             addColumnIfMissing("products","track_stock","INTEGER NOT NULL DEFAULT 1");
             addColumnIfMissing("products","image_path","TEXT NOT NULL DEFAULT ''");
+            addColumnIfMissing("orders","discount","REAL NOT NULL DEFAULT 0");
+            addColumnIfMissing("orders","customer_id","INTEGER REFERENCES customers(id)");
+            addColumnIfMissing("orders","payment_method","TEXT");
+            addColumnIfMissing("orders","payment_amount","REAL");
+            addColumnIfMissing("orders","change_amount","REAL");
+            addColumnIfMissing("order_items","discount","REAL NOT NULL DEFAULT 0");
             try(Statement s=connection.createStatement()){s.executeUpdate("UPDATE categories SET display_order=id WHERE display_order=0");}
             seedData();
+            new InventoryStore(this).initialize();
+            new CustomizationStore(this).initialize();
+            new RegisterStore(this).initialize();
         } catch (Exception e) { throw new IllegalStateException("Could not initialize the local database", e); }
     }
 
@@ -82,8 +98,8 @@ public class Database implements AutoCloseable {
         if (tableCount < 16) {
             for (int i=tableCount+1;i<=16;i++) addTable(i<=10 ? "Main Floor" : "Terrace", "Table " + i, i%5==0 ? 6 : 4);
         }
-        setDefault("currency", "USD"); setDefault("restaurant_name", "Hamster POS"); setDefault("opening_cash", "100.00");
-        execute("UPDATE settings SET value='Hamster POS' WHERE key='restaurant_name' AND value='Cedar Table'");
+        setDefault("currency", "USD"); setDefault("currency_usd_enabled","true");setDefault("currency_lbp_enabled","true");setDefault("usd_lbp_rate","89500");setDefault("restaurant_name", "Hamster"); setDefault("opening_cash", "100.00");
+        execute("UPDATE settings SET value='Hamster' WHERE key='restaurant_name' AND value IN ('Cedar Table','Hamster POS','HAMSTER POS')");
         execute("UPDATE products SET name='Hamster Chicken Burger' WHERE name='Cedar Chicken Burger'");
     }
 
@@ -133,32 +149,92 @@ public class Database implements AutoCloseable {
     public List<String> floors(){List<String> out=new ArrayList<>();try(Statement s=connection.createStatement();ResultSet r=s.executeQuery("SELECT DISTINCT floor FROM dining_tables ORDER BY floor")){while(r.next())out.add(r.getString(1));return out;}catch(Exception e){throw failure(e);}}
     public void addTable(String floor,String name,int seats){execute("INSERT INTO dining_tables(floor,name,seats) VALUES(?,?,?)",floor,name,seats);}
 
-    public int saveOpenOrder(User user,DiningTable table,List<CartItem> cart,Integer orderId){
+    public int saveOpenOrder(User user,DiningTable table,List<CartItem> cart,Integer orderId,double orderDiscount,Integer customerId){
         if(cart.isEmpty())throw new IllegalStateException("The order is empty.");
-        try{connection.setAutoCommit(false);int id=orderId==null?insertOrder(user,table):orderId;execute("DELETE FROM order_items WHERE order_id=?",id);insertLines(id,cart);execute("UPDATE orders SET subtotal=?,total=? WHERE id=?",total(cart),total(cart),id);if(table!=null)execute("UPDATE dining_tables SET occupied=1,open_order_id=? WHERE id=?",id,table.id());connection.commit();return id;}catch(Exception e){rollback();throw failure(e);}finally{autoCommit();}
+        try{connection.setAutoCommit(false);int id=orderId==null?insertOrder(user,table):orderId;execute("DELETE FROM order_items WHERE order_id=?",id);insertLines(id,cart);double subtotal=subtotal(cart),discount=Math.min(Math.max(0,orderDiscount),Math.max(0,subtotal-itemDiscounts(cart)));updateOrderTotals(id,subtotal,discount,customerId);if(table!=null)execute("UPDATE dining_tables SET occupied=1,open_order_id=? WHERE id=?",id,table.id());connection.commit();return id;}catch(Exception e){rollback();throw failure(e);}finally{autoCommit();}
     }
     private int insertOrder(User user,DiningTable table)throws SQLException{try(PreparedStatement p=connection.prepareStatement("INSERT INTO orders(user_id,table_id,created_at) VALUES(?,?,?)",Statement.RETURN_GENERATED_KEYS)){p.setInt(1,user.id());if(table==null)p.setNull(2,Types.INTEGER);else p.setInt(2,table.id());p.setString(3,now());p.executeUpdate();try(ResultSet r=p.getGeneratedKeys()){if(r.next())return r.getInt(1);}throw new SQLException("No order id");}}
-    private void insertLines(int id,List<CartItem> cart)throws SQLException{try(PreparedStatement p=connection.prepareStatement("INSERT INTO order_items(order_id,product_id,product_name,quantity,unit_price,options) VALUES(?,?,?,?,?,?)")){for(CartItem i:cart){p.setInt(1,id);p.setInt(2,i.product().id());p.setString(3,i.product().name());p.setInt(4,i.quantity());p.setDouble(5,i.unitPrice());p.setString(6,i.optionText());p.addBatch();}p.executeBatch();}}
-    public List<CartItem> loadCart(int orderId){List<CartItem> out=new ArrayList<>();Map<String,AddOn> known=new HashMap<>();for(AddOn a:allAddOns())known.put(a.name(),a);try(PreparedStatement p=connection.prepareStatement("SELECT oi.*,p.category_id,p.price,p.stock,p.low_stock_at,p.active,p.track_stock FROM order_items oi JOIN products p ON p.id=oi.product_id WHERE order_id=?")){p.setInt(1,orderId);try(ResultSet r=p.executeQuery()){while(r.next()){Product product=new Product(r.getInt("product_id"),r.getInt("category_id"),r.getString("product_name"),r.getDouble("price"),r.getInt("stock"),r.getInt("low_stock_at"),r.getBoolean("active"),r.getBoolean("track_stock"));List<AddOn> selected=new ArrayList<>();String optionText=r.getString("options");if(optionText!=null&&!optionText.isBlank())for(String name:optionText.split(", ")){AddOn a=known.get(name);if(a!=null)selected.add(a);}out.add(new CartItem(product,r.getInt("quantity"),selected,r.getDouble("unit_price")));}}return out;}catch(Exception e){throw failure(e);}}
+    private void insertLines(int id,List<CartItem> cart)throws SQLException{try(PreparedStatement p=connection.prepareStatement("INSERT INTO order_items(order_id,product_id,product_name,quantity,unit_price,options,discount) VALUES(?,?,?,?,?,?,?)")){for(CartItem i:cart){p.setInt(1,id);p.setInt(2,i.product().id());p.setString(3,i.product().name());p.setInt(4,i.quantity());p.setDouble(5,i.unitPrice());p.setString(6,i.optionText());p.setDouble(7,i.discount());p.addBatch();}p.executeBatch();}}
+    private void updateOrderTotals(int id,double subtotal,double orderDiscount,Integer customerId){double itemDiscounts=scalar("SELECT COALESCE(SUM(discount),0) FROM order_items WHERE order_id="+id);double total=Math.max(0,subtotal-itemDiscounts-orderDiscount);execute("UPDATE orders SET subtotal=?,discount=?,total=?,customer_id=? WHERE id=?",subtotal,orderDiscount,total,customerId,id);}
+    public List<CartItem> loadCart(int orderId){List<CartItem> out=new ArrayList<>();Map<String,AddOn> known=new HashMap<>();for(AddOn a:allAddOns())known.put(a.name(),a);try(PreparedStatement p=connection.prepareStatement("SELECT oi.*,p.category_id,p.price,p.stock,p.low_stock_at,p.active,p.track_stock FROM order_items oi JOIN products p ON p.id=oi.product_id WHERE order_id=?")){p.setInt(1,orderId);try(ResultSet r=p.executeQuery()){while(r.next()){Product product=new Product(r.getInt("product_id"),r.getInt("category_id"),r.getString("product_name"),r.getDouble("price"),r.getInt("stock"),r.getInt("low_stock_at"),r.getBoolean("active"),r.getBoolean("track_stock"));List<AddOn> selected=new ArrayList<>();String optionText=r.getString("options");if(optionText!=null&&!optionText.isBlank())for(String name:optionText.split(", ")){selected.add(new AddOn(0,"",name,0,false));}out.add(new CartItem(product,r.getInt("quantity"),selected,r.getDouble("unit_price"),r.getDouble("discount")));}}return out;}catch(Exception e){throw failure(e);}}
+    public OrderState loadOrderState(int orderId){try(PreparedStatement p=connection.prepareStatement("SELECT o.discount,c.id,c.name,c.phone FROM orders o LEFT JOIN customers c ON c.id=o.customer_id WHERE o.id=?")){p.setInt(1,orderId);try(ResultSet r=p.executeQuery()){if(!r.next())return new OrderState(0,null);Customer c=r.getObject(2)==null?null:new Customer(r.getInt(2),r.getString(3),r.getString(4));return new OrderState(r.getDouble(1),c);}}catch(Exception e){throw failure(e);}}
     public void cancelOpenOrder(int orderId,int tableId){try{connection.setAutoCommit(false);execute("DELETE FROM order_items WHERE order_id=?",orderId);execute("DELETE FROM orders WHERE id=? AND status='OPEN'",orderId);execute("UPDATE dining_tables SET occupied=0,open_order_id=NULL WHERE id=?",tableId);connection.commit();}catch(Exception e){rollback();throw failure(e);}finally{autoCommit();}}
-    public int completeSale(User user,DiningTable table,List<CartItem> cart,Integer orderId,double received){
-        double total=total(cart);if(received+0.0001<total)throw new IllegalArgumentException("Amount received is less than the total.");
-        try{connection.setAutoCommit(false);int id=orderId==null?insertOrder(user,table):orderId;if(orderId!=null)execute("DELETE FROM order_items WHERE order_id=?",id);insertLines(id,cart);execute("UPDATE orders SET subtotal=?,total=?,amount_received=?,completed_at=?,status='COMPLETED' WHERE id=?",total,total,received,now(),id);for(CartItem i:cart)if(i.product().trackStock()){execute("UPDATE products SET stock=stock-? WHERE id=?",i.quantity(),i.product().id());execute("INSERT INTO inventory_movements(product_id,change_amount,reason,created_at) VALUES(?,?,?,?)",i.product().id(),-i.quantity(),"Sale #"+id,now());}if(table!=null)execute("UPDATE dining_tables SET occupied=0,open_order_id=NULL WHERE id=?",table.id());connection.commit();return id;}catch(Exception e){rollback();throw failure(e);}finally{autoCommit();}
+    public int completeSale(User user,DiningTable table,List<CartItem> cart,Integer orderId,double received,double orderDiscount,Integer customerId){
+        return completeSale(user,table,cart,orderId,received,orderDiscount,customerId,"CASH");
     }
-    private double total(List<CartItem> c){return c.stream().mapToDouble(CartItem::total).sum();}
+    /** Monetary payment values are stored in the same USD base units as order totals. */
+    public int completeSale(User user,DiningTable table,List<CartItem> cart,Integer orderId,double received,double orderDiscount,Integer customerId,String method){
+        if(!"CASH".equals(method)&&!"CARD".equals(method))throw new IllegalArgumentException("Choose Cash or Card.");
+        if(cart.isEmpty())throw new IllegalArgumentException("The order is empty.");
+        if(!Double.isFinite(received)||received<0)throw new IllegalArgumentException("Enter a valid received amount.");
+        if(orderId!=null&&scalar("SELECT COUNT(*) FROM orders WHERE status='OPEN' AND id="+orderId)!=1)throw new IllegalStateException("This order is already completed.");
+        double subtotal=subtotal(cart),discount=Math.min(Math.max(0,orderDiscount),Math.max(0,subtotal-itemDiscounts(cart))),total=Math.max(0,subtotal-itemDiscounts(cart)-discount);if("CARD".equals(method))received=total;if(received+0.0001<total)throw new IllegalArgumentException("Amount received is less than the total.");
+        try{connection.setAutoCommit(false);int id=orderId==null?insertOrder(user,table):orderId;if(orderId!=null)execute("DELETE FROM order_items WHERE order_id=?",id);insertLines(id,cart);execute("UPDATE orders SET subtotal=?,discount=?,total=?,customer_id=?,amount_received=?,payment_method=?,payment_amount=?,change_amount=?,completed_at=?,status='COMPLETED',register_id=? WHERE id=?",subtotal,discount,total,customerId,method.equals("CASH")?received:null,method,total,method.equals("CASH")?Math.max(0,received-total):0,now(),registers().activeId(),id);for(CartItem i:cart)if(i.product().trackStock()){execute("UPDATE products SET stock=stock-? WHERE id=?",i.quantity(),i.product().id());execute("INSERT INTO inventory_movements(product_id,change_amount,reason,created_at) VALUES(?,?,?,?)",i.product().id(),-i.quantity(),"Sale #"+id,now());}if(table!=null)execute("UPDATE dining_tables SET occupied=0,open_order_id=NULL WHERE id=?",table.id());connection.commit();return id;}catch(Exception e){rollback();throw failure(e);}finally{autoCommit();}
+    }
+    public record SalePayment(String method,String currency,java.math.BigDecimal amount,java.math.BigDecimal baseAmount,java.math.BigDecimal exchangeRate) {}
+    public List<SalePayment> salePayments(int orderId){
+        List<SalePayment> payments=new ArrayList<>();
+        try(PreparedStatement p=connection.prepareStatement("SELECT method,currency,amount,base_amount,exchange_rate FROM sale_payments WHERE order_id=? ORDER BY id")){
+            p.setInt(1,orderId);try(ResultSet r=p.executeQuery()){while(r.next())payments.add(new SalePayment(r.getString(1),r.getString(2),new java.math.BigDecimal(r.getString(3)),new java.math.BigDecimal(r.getString(4)),new java.math.BigDecimal(r.getString(5))));}
+            return payments;
+        }catch(Exception e){throw failure(e);}
+    }
+    public int completeSale(User user,DiningTable table,List<CartItem> cart,Integer orderId,List<SalePayment> payments,double orderDiscount,Integer customerId){
+        if(cart.isEmpty()||payments.isEmpty())throw new IllegalArgumentException("Add a payment to complete the sale.");
+        if(orderId!=null&&scalar("SELECT COUNT(*) FROM orders WHERE status='OPEN' AND id="+orderId)!=1)throw new IllegalStateException("This order is already completed.");
+        double subtotal=subtotal(cart),discount=Math.min(Math.max(0,orderDiscount),Math.max(0,subtotal-itemDiscounts(cart))),total=Math.max(0,subtotal-itemDiscounts(cart)-discount);
+        java.math.BigDecimal due=java.math.BigDecimal.valueOf(total).setScale(2,java.math.RoundingMode.HALF_UP),paid=java.math.BigDecimal.ZERO,cash=java.math.BigDecimal.ZERO;
+        for(SalePayment payment:payments){
+            if(!List.of("CASH","CARD").contains(payment.method())||!List.of("USD","LBP").contains(payment.currency())||payment.amount()==null||payment.baseAmount()==null||payment.exchangeRate()==null||payment.amount().signum()<=0||payment.baseAmount().signum()<=0||payment.exchangeRate().signum()<=0)throw new IllegalArgumentException("Invalid payment.");
+            java.math.BigDecimal expected=payment.currency().equals("USD")?payment.amount():payment.amount().divide(payment.exchangeRate(),2,java.math.RoundingMode.HALF_UP);
+            if(expected.compareTo(payment.baseAmount())!=0)throw new IllegalArgumentException("Payment conversion does not match its exchange rate.");
+            paid=paid.add(payment.baseAmount());if(payment.method().equals("CASH"))cash=cash.add(payment.baseAmount());
+        }
+        if(paid.compareTo(due)<0)throw new IllegalArgumentException("Payments do not cover the total.");
+        if(paid.compareTo(due)>0&&cash.signum()==0)throw new IllegalArgumentException("Card payments cannot create cash change.");
+        try{
+            connection.setAutoCommit(false);int id=orderId==null?insertOrder(user,table):orderId;
+            if(orderId!=null)execute("DELETE FROM order_items WHERE order_id=?",id);insertLines(id,cart);
+            String method=payments.stream().allMatch(p->p.method().equals(payments.get(0).method()))?payments.get(0).method():"MIXED";
+            execute("UPDATE orders SET subtotal=?,discount=?,total=?,customer_id=?,amount_received=?,payment_method=?,payment_amount=?,change_amount=?,completed_at=?,status='COMPLETED',register_id=? WHERE id=?",subtotal,discount,total,customerId,cash.signum()>0?cash.doubleValue():null,method,due.doubleValue(),paid.subtract(due).doubleValue(),now(),registers().activeId(),id);
+            try(PreparedStatement p=connection.prepareStatement("INSERT INTO sale_payments(order_id,method,currency,amount,base_amount,exchange_rate) VALUES(?,?,?,?,?,?)")){
+                for(SalePayment payment:payments){p.setInt(1,id);p.setString(2,payment.method());p.setString(3,payment.currency());p.setString(4,payment.amount().toPlainString());p.setString(5,payment.baseAmount().toPlainString());p.setString(6,payment.exchangeRate().toPlainString());p.addBatch();}p.executeBatch();
+            }
+            for(CartItem i:cart)if(i.product().trackStock()){execute("UPDATE products SET stock=stock-? WHERE id=?",i.quantity(),i.product().id());execute("INSERT INTO inventory_movements(product_id,change_amount,reason,created_at) VALUES(?,?,?,?)",i.product().id(),-i.quantity(),"Sale #"+id,now());}
+            if(table!=null)execute("UPDATE dining_tables SET occupied=0,open_order_id=NULL WHERE id=?",table.id());connection.commit();return id;
+        }catch(Exception e){rollback();throw failure(e);}finally{autoCommit();}
+    }
+    private double subtotal(List<CartItem> c){return c.stream().mapToDouble(CartItem::subtotal).sum();}
+    private double itemDiscounts(List<CartItem> c){return c.stream().mapToDouble(CartItem::discount).sum();}
 
-    public List<SaleSummary> sales(String search){List<SaleSummary> out=new ArrayList<>();String q="%"+search.toLowerCase()+"%";try(PreparedStatement p=connection.prepareStatement("SELECT o.id,o.completed_at,u.name cashier,COALESCE(t.name,'Fast Sale') table_name,o.total,o.status FROM orders o JOIN users u ON u.id=o.user_id LEFT JOIN dining_tables t ON t.id=o.table_id WHERE o.status<>'OPEN' AND (CAST(o.id AS TEXT) LIKE ? OR lower(COALESCE(t.name,'')) LIKE ?) ORDER BY o.id DESC")){p.setString(1,q);p.setString(2,q);try(ResultSet r=p.executeQuery()){while(r.next())out.add(new SaleSummary(r.getInt(1),LocalDateTime.parse(r.getString(2),TIME),r.getString(3),r.getString(4),r.getDouble(5),r.getString(6)));}return out;}catch(Exception e){throw failure(e);}}
-    public List<SaleLine> saleLines(int orderId){List<SaleLine> out=new ArrayList<>();try(PreparedStatement p=connection.prepareStatement("SELECT product_name,quantity,unit_price,options FROM order_items WHERE order_id=?")){p.setInt(1,orderId);try(ResultSet r=p.executeQuery()){while(r.next())out.add(new SaleLine(r.getString(1),r.getInt(2),r.getDouble(3),r.getString(4)));}return out;}catch(Exception e){throw failure(e);}}
-    public void refund(int orderId,String reason){try{connection.setAutoCommit(false);double amount;try(PreparedStatement p=connection.prepareStatement("SELECT total,status FROM orders WHERE id=?")){p.setInt(1,orderId);try(ResultSet r=p.executeQuery()){if(!r.next()||!r.getString("status").equals("COMPLETED"))throw new IllegalStateException("Only completed sales can be refunded.");amount=r.getDouble("total");}}execute("INSERT INTO refunds(order_id,amount,created_at,reason) VALUES(?,?,?,?)",orderId,amount,now(),reason);execute("UPDATE orders SET status='REFUNDED' WHERE id=?",orderId);connection.commit();}catch(Exception e){rollback();throw failure(e);}finally{autoCommit();}}
+    public List<SaleSummary> sales(String search){List<SaleSummary> out=new ArrayList<>();String q="%"+search.toLowerCase()+"%";try(PreparedStatement p=connection.prepareStatement("SELECT o.id,o.completed_at,u.name cashier,COALESCE(t.name,'Fast Sale') table_name,COALESCE(c.name,'') customer,o.total,o.status,COALESCE(t.floor,'') floor FROM orders o JOIN users u ON u.id=o.user_id LEFT JOIN dining_tables t ON t.id=o.table_id LEFT JOIN customers c ON c.id=o.customer_id WHERE o.status<>'OPEN' AND (CAST(o.id AS TEXT) LIKE ? OR lower(COALESCE(t.name,'')) LIKE ? OR lower(COALESCE(c.name,'')) LIKE ?) ORDER BY o.id DESC")){p.setString(1,q);p.setString(2,q);p.setString(3,q);try(ResultSet r=p.executeQuery()){while(r.next())out.add(new SaleSummary(r.getInt(1),LocalDateTime.parse(r.getString(2),TIME),r.getString(3),r.getString(4),r.getString(5),r.getDouble(6),r.getString(7),r.getString(8)));}return out;}catch(Exception e){throw failure(e);}}
+    /** Read-only receipt values, including older sales without individual payment rows. */
+    public record ReceiptTotals(double subtotal,double discount,String method,Double received,Double paymentAmount,Double change) {}
+    public ReceiptTotals receiptTotals(int orderId){
+        try(PreparedStatement p=connection.prepareStatement("SELECT subtotal,discount,payment_method,amount_received,payment_amount,change_amount FROM orders WHERE id=?")){
+            p.setInt(1,orderId);
+            try(ResultSet r=p.executeQuery()){
+                if(!r.next())throw new IllegalArgumentException("This order is no longer available.");
+                return new ReceiptTotals(r.getDouble(1),r.getDouble(2),r.getString(3),nullableAmount(r,4),nullableAmount(r,5),nullableAmount(r,6));
+            }
+        }catch(SQLException e){throw failure(e);}
+    }
+    private Double nullableAmount(ResultSet r,int column)throws SQLException{double value=r.getDouble(column);return r.wasNull()?null:value;}
+    public List<SaleLine> saleLines(int orderId){List<SaleLine> out=new ArrayList<>();try(PreparedStatement p=connection.prepareStatement("SELECT product_name,quantity,unit_price,options,discount FROM order_items WHERE order_id=?")){p.setInt(1,orderId);try(ResultSet r=p.executeQuery()){while(r.next())out.add(new SaleLine(r.getString(1),r.getInt(2),r.getDouble(3),r.getString(4),r.getDouble(5)));}return out;}catch(Exception e){throw failure(e);}}
+    public void refund(int orderId,String reason){refund(orderId,reason,null);}
+    public void refund(int orderId,String reason,User user){try{connection.setAutoCommit(false);double amount;try(PreparedStatement p=connection.prepareStatement("SELECT total,status FROM orders WHERE id=?")){p.setInt(1,orderId);try(ResultSet r=p.executeQuery()){if(!r.next()||!r.getString("status").equals("COMPLETED"))throw new IllegalStateException("Only completed sales can be refunded.");amount=r.getDouble("total");}}execute("INSERT INTO refunds(order_id,amount,created_at,reason,register_id,user_id) VALUES(?,?,?,?,?,?)",orderId,amount,now(),reason,registers().activeId(),user==null?null:user.id());execute("UPDATE orders SET status='REFUNDED' WHERE id=?",orderId);connection.commit();}catch(Exception e){rollback();throw failure(e);}finally{autoCommit();}}
+    public RegisterStore registers(){return new RegisterStore(this);}
     public void voidSale(int orderId){execute("UPDATE orders SET status='VOIDED' WHERE id=? AND status='COMPLETED'",orderId);}
 
     public void adjustStock(int productId,int change,String reason){try{connection.setAutoCommit(false);execute("UPDATE products SET stock=MAX(0,stock+?) WHERE id=?",change,productId);execute("INSERT INTO inventory_movements(product_id,change_amount,reason,created_at) VALUES(?,?,?,?)",productId,change,reason,now());connection.commit();}catch(Exception e){rollback();throw failure(e);}finally{autoCommit();}}
     public List<StockMovement> movements(){List<StockMovement> out=new ArrayList<>();try(Statement s=connection.createStatement();ResultSet r=s.executeQuery("SELECT m.created_at,p.name,m.change_amount,m.reason FROM inventory_movements m JOIN products p ON p.id=m.product_id ORDER BY m.id DESC LIMIT 100")){while(r.next())out.add(new StockMovement(LocalDateTime.parse(r.getString(1),TIME),r.getString(2),r.getInt(3),r.getString(4)));return out;}catch(Exception e){throw failure(e);}}
-    public List<ProductSales> productSales(){List<ProductSales> out=new ArrayList<>();try(Statement s=connection.createStatement();ResultSet r=s.executeQuery("SELECT oi.product_name,SUM(oi.quantity),SUM(oi.quantity*oi.unit_price) FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.status='COMPLETED' GROUP BY oi.product_name ORDER BY 3 DESC")){while(r.next())out.add(new ProductSales(r.getString(1),r.getInt(2),r.getDouble(3)));return out;}catch(Exception e){throw failure(e);}}
+    public List<ProductSales> productSales(){List<ProductSales> out=new ArrayList<>();try(Statement s=connection.createStatement();ResultSet r=s.executeQuery("SELECT oi.product_name,SUM(oi.quantity),SUM(oi.quantity*oi.unit_price-oi.discount) FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.status='COMPLETED' GROUP BY oi.product_name ORDER BY 3 DESC")){while(r.next())out.add(new ProductSales(r.getString(1),r.getInt(2),r.getDouble(3)));return out;}catch(Exception e){throw failure(e);}}
+    public List<Customer> customers(String search){List<Customer> out=new ArrayList<>();try(PreparedStatement p=connection.prepareStatement("SELECT id,name,phone FROM customers WHERE active=1 AND (lower(name) LIKE ? OR phone LIKE ?) ORDER BY name")){String q="%"+(search==null?"":search.toLowerCase())+"%";p.setString(1,q);p.setString(2,q);try(ResultSet r=p.executeQuery()){while(r.next())out.add(new Customer(r.getInt(1),r.getString(2),r.getString(3)));}return out;}catch(Exception e){throw failure(e);}}
+    public Customer addCustomer(String name,String phone){if(name==null||name.isBlank())throw new IllegalArgumentException("Customer name is required.");try(PreparedStatement p=connection.prepareStatement("INSERT INTO customers(name,phone) VALUES(?,?)",Statement.RETURN_GENERATED_KEYS)){p.setString(1,name.trim());p.setString(2,phone==null?"":phone.trim());p.executeUpdate();try(ResultSet r=p.getGeneratedKeys()){if(r.next())return new Customer(r.getInt(1),name.trim(),phone==null?"":phone.trim());}throw new SQLException("No customer id");}catch(Exception e){throw failure(e);}}
     public double completedSalesToday(){return scalar("SELECT COALESCE(SUM(total),0) FROM orders WHERE status='COMPLETED' AND date(completed_at)=date('now','localtime')");}
     public double refundsToday(){return scalar("SELECT COALESCE(SUM(amount),0) FROM refunds WHERE date(created_at)=date('now','localtime')");}
     private double scalar(String sql){try(Statement s=connection.createStatement();ResultSet r=s.executeQuery(sql)){return r.next()?r.getDouble(1):0;}catch(Exception e){throw failure(e);}}
-    public boolean closeCash(User user,double opening){String date=LocalDate.now().toString();double sales=completedSalesToday(),refunds=refundsToday();try{execute("INSERT INTO cash_closes(close_date,closed_at,user_id,opening_cash,sales,refunds,expected_cash) VALUES(?,?,?,?,?,?,?)",date,now(),user.id(),opening,sales,refunds,opening+sales-refunds);return true;}catch(RuntimeException e){if(e.getCause() instanceof SQLException sql&&sql.getMessage().contains("UNIQUE"))return false;throw e;}}
+    public boolean closeCash(User user,double opening){String date=LocalDate.now().toString();double sales=completedSalesToday(),refunds=refundsToday();try{execute("INSERT INTO cash_closes(close_date,closed_at,user_id,opening_cash,sales,refunds,expected_cash,stock_cash_in,stock_cash_out) VALUES(?,?,?,?,?,?,?,?,?)",date,now(),user.id(),opening,sales,refunds,opening+sales-refunds+stockPaymentsToday("IN",true)-stockPaymentsToday("OUT",true),stockPaymentsToday("IN",true),stockPaymentsToday("OUT",true));return true;}catch(RuntimeException e){if(e.getCause() instanceof SQLException sql&&sql.getMessage().contains("UNIQUE"))return false;throw e;}}
     public String setting(String key){try(PreparedStatement p=connection.prepareStatement("SELECT value FROM settings WHERE key=?")){p.setString(1,key);try(ResultSet r=p.executeQuery()){return r.next()?r.getString(1):"";}}catch(Exception e){throw failure(e);}}
     public void saveSetting(String key,String value){execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",key,value);}
 

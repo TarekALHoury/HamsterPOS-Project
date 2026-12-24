@@ -1,10 +1,7 @@
 package edu.csc320.pos;
 
 import javafx.animation.Interpolator;
-import javafx.animation.FadeTransition;
-import javafx.animation.ParallelTransition;
 import javafx.animation.ScaleTransition;
-import javafx.animation.TranslateTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
@@ -19,29 +16,29 @@ import java.util.Optional;
 public final class ScreenUtil {
     private ScreenUtil() {}
     public static BorderPane shell(AppState app,String title,Node content){
-        BorderPane root=new BorderPane();root.getStyleClass().add("app-root");root.setTop(header(app,title));root.setCenter(content);return root;
+        BorderPane root=new BorderPane();root.getStyleClass().add("app-root");HBox header=header(app,title);root.setTop(header);root.setCenter(content);return root;
     }
     public static HBox header(AppState app,String title){
-        Label brand=new Label("HAMSTER POS");brand.getStyleClass().add("brand");Label page=new Label(title);page.getStyleClass().add("page-title");
-        Region gap=new Region();HBox.setHgrow(gap,Priority.ALWAYS);Label user=new Label(app.user()==null?"":app.user().name());
-        Button menu=mainMenu(app,title);
-        HBox h=new HBox(18,menu,brand,page,gap,user);h.setAlignment(Pos.CENTER_LEFT);h.getStyleClass().add("header");return h;
+        return header(app,title,null);
+    }
+    public static HBox header(AppState app,String title,Node center){
+        Label brand=new Label("HAMSTER");brand.getStyleClass().add("brand");
+        Label clock=new Label();clock.textProperty().bind(app.currentDateTimeProperty());clock.getStyleClass().add("header-clock");
+        Label page=new Label(title);page.getStyleClass().add("page-title");
+        VBox context=new VBox(1,clock,page);context.setAlignment(Pos.CENTER_LEFT);
+        Region leftGap=new Region(),rightGap=new Region();HBox.setHgrow(leftGap,Priority.ALWAYS);HBox.setHgrow(rightGap,Priority.ALWAYS);
+        HBox h=new HBox(18,brand,context,leftGap);h.setAlignment(Pos.CENTER_LEFT);h.getStyleClass().add("header");
+        if(center!=null)h.getChildren().addAll(center,rightGap);
+        Label user=new Label(app.user()==null?"":app.user().name());user.getStyleClass().add("cashier-name");
+        if(app.user()!=null){h.getChildren().add(0,mainMenu(app,title));h.getChildren().add(user);}
+        return h;
     }
     public static Button mainMenu(AppState app){return mainMenu(app,"");}
-    public static Button mainMenu(AppState app,String currentPage){Button menu=new Button("•••");menu.getStyleClass().add("menu-button");addSubtleHover(menu);menu.setOnAction(e->showNavigationDrawer(menu,app,currentPage));return menu;}
-    private static void showNavigationDrawer(Button owner,AppState app,String currentPage){
-        if(owner.getScene()==null||!(owner.getScene().getRoot() instanceof StackPane host))return;
-        Node existing=host.lookup(".drawer-overlay");if(existing!=null){host.getChildren().remove(existing);return;}
-        StackPane overlay=new StackPane();overlay.getStyleClass().add("drawer-overlay");Region scrim=new Region();scrim.getStyleClass().add("drawer-scrim");
-        Label title=new Label("HAMSTER POS");title.getStyleClass().add("drawer-brand");Button close=new Button("×");close.getStyleClass().add("drawer-close");Region gap=new Region();HBox.setHgrow(gap,Priority.ALWAYS);HBox top=new HBox(8,title,gap,close);top.setAlignment(Pos.CENTER_LEFT);
-        VBox drawer=new VBox(4);drawer.getStyleClass().add("nav-drawer");drawer.setMinWidth(300);drawer.setMaxWidth(300);StackPane.setAlignment(drawer,Pos.TOP_LEFT);StackPane.setMargin(drawer,new Insets(52,0,0,8));
-        Runnable dismiss=()->closeNavigationDrawer(host,overlay,drawer,scrim);close.setOnAction(e->dismiss.run());scrim.setOnMouseClicked(e->dismiss.run());
-        drawer.getChildren().addAll(top,section("REGISTER"),drawerItem("▣","Sales",currentPage,dismiss,app::showTables),drawerItem("✎","Edit Sales",currentPage,dismiss,()->app.show(new EditSalesPage(app).view(),"Edit Sales")),drawerItem("▤","Close Cash",currentPage,dismiss,()->app.show(new CloseCashPage(app).view(),"Close Cash")),section("ADMINISTRATION"),drawerItem("▦","Stock",currentPage,dismiss,()->app.show(new StockPage(app).view(),"Stock")),drawerItem("▥","Reports",currentPage,dismiss,()->app.show(new ReportsPage(app).view(),"Reports")),section("SYSTEM"),drawerItem("⚙","Maintenance / Configuration",currentPage,dismiss,()->app.show(new SettingsPage(app).view(),"Settings")),drawerItem("↪","Logout",currentPage,dismiss,()->{app.clearOrder();app.setUser(null);app.showLogin();}));
-        overlay.getChildren().addAll(scrim,drawer);host.getChildren().add(overlay);drawer.setTranslateX(-320);scrim.setOpacity(0);TranslateTransition slide=new TranslateTransition(Duration.millis(180),drawer);slide.setToX(0);slide.setInterpolator(Interpolator.EASE_OUT);FadeTransition fade=new FadeTransition(Duration.millis(160),scrim);fade.setToValue(1);new ParallelTransition(slide,fade).play();
+    public static Button mainMenu(AppState app,String currentPage){
+        VBox bars=new VBox(4);bars.setAlignment(Pos.CENTER);
+        for(int i=0;i<3;i++){javafx.scene.shape.Rectangle bar=new javafx.scene.shape.Rectangle(22,2,javafx.scene.paint.Color.WHITE);bar.setArcWidth(2);bar.setArcHeight(2);bars.getChildren().add(bar);}
+        bars.setMouseTransparent(true);Button menu=new Button();menu.setGraphic(bars);menu.setAccessibleText("Navigation menu");menu.getStyleClass().add("menu-button");addSubtleHover(menu);menu.setOnAction(e->AppSidebar.open(menu,app,currentPage));return menu;
     }
-    private static void closeNavigationDrawer(StackPane host,StackPane overlay,VBox drawer,Region scrim){TranslateTransition slide=new TranslateTransition(Duration.millis(150),drawer);slide.setToX(-320);slide.setInterpolator(Interpolator.EASE_IN);FadeTransition fade=new FadeTransition(Duration.millis(130),scrim);fade.setToValue(0);ParallelTransition close=new ParallelTransition(slide,fade);close.setOnFinished(e->host.getChildren().remove(overlay));close.play();}
-    private static Label section(String text){Label label=new Label(text);label.setMaxWidth(Double.MAX_VALUE);label.getStyleClass().add("drawer-section");return label;}
-    private static Button drawerItem(String icon,String text,String current,Runnable dismiss,Runnable run){Button button=new Button(icon+"   "+text);button.setMaxWidth(Double.MAX_VALUE);button.getStyleClass().add("drawer-item");boolean selected=current.equalsIgnoreCase(text)||(text.equals("Sales")&&current.equalsIgnoreCase("Tables"))||(text.equals("Maintenance / Configuration")&&current.equalsIgnoreCase("Settings"))||(text.equals("Stock")&&java.util.Set.of("Products","Categories","Add-ons","Inventory").contains(current));if(selected)button.getStyleClass().add("drawer-current");button.setOnAction(e->{dismiss.run();run.run();});addSubtleHover(button);return button;}
     public static VBox card(Node... nodes){VBox box=new VBox(12,nodes);box.setPadding(new Insets(18));box.getStyleClass().add("card");return box;}
     public static Label heading(String value){Label l=new Label(value);l.getStyleClass().add("section-title");return l;}
     public static Button primary(String text){Button b=new Button(text);b.getStyleClass().add("primary-button");addSubtleHover(b);return b;}
@@ -61,7 +58,33 @@ public final class ScreenUtil {
     public static void error(String text){new Alert(Alert.AlertType.ERROR,text,ButtonType.OK).showAndWait();}
     public static void info(String text){new Alert(Alert.AlertType.INFORMATION,text,ButtonType.OK).showAndWait();}
     public static boolean confirm(String text){return new Alert(Alert.AlertType.CONFIRMATION,text,ButtonType.CANCEL,ButtonType.OK).showAndWait().orElse(ButtonType.CANCEL)==ButtonType.OK;}
-    public static Optional<String> prompt(String title,String label,String initial){TextInputDialog d=new TextInputDialog(initial);d.setTitle(title);d.setHeaderText(null);d.setContentText(label);return d.showAndWait();}
+    public static void confirmInApp(String text,Runnable confirmed){
+        confirmInApp("Clear cart?", "This removes every item from the cart. This can't be undone.", "Clear cart", confirmed);
+    }
+    public static void confirmInApp(String heading,String text,String action,Runnable confirmed){
+        StackPane host=null;for(javafx.stage.Window w:javafx.stage.Window.getWindows())if(w.isShowing()&&w.getScene()!=null&&w.getScene().getRoot() instanceof StackPane s){host=s;break;}if(host==null)return;
+        StackPane overlay=new StackPane();overlay.getStyleClass().add("modal-overlay");
+        Label brand=new Label("HAMSTER"),title=new Label(heading);
+        brand.setStyle("-fx-text-fill:#9229ef;-fx-font-family:'Arial';-fx-font-size:28px;-fx-font-weight:bold;");
+        title.setStyle("-fx-text-fill:#18191b;-fx-font-size:27px;-fx-font-weight:800;");
+        Label message=new Label(text);
+        message.setWrapText(true);message.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);message.setAlignment(Pos.CENTER);message.setMaxWidth(Double.MAX_VALUE);
+        message.setStyle("-fx-text-fill:#606470;-fx-font-size:18px;-fx-font-weight:600;");
+        Button cancel=new Button("Cancel"),ok=new Button(action);
+        String common="-fx-font-size:26px;-fx-font-weight:800;-fx-background-radius:9;-fx-border-radius:9;-fx-border-width:1;";
+        cancel.setStyle(common+"-fx-background-color:white;-fx-text-fill:#18191b;-fx-border-color:#b4b4b4;-fx-effect:dropshadow(gaussian,rgba(0,0,0,.4),5,0,0,5);");
+        ok.setStyle(common+"-fx-background-color:linear-gradient(to bottom,#d0473f,#ae2922);-fx-text-fill:white;-fx-border-color:#702019;-fx-effect:dropshadow(gaussian,rgba(50,10,5,.7),4,0,0,5);");
+        for(Button button:new Button[]{cancel,ok}){button.setPrefSize(240,68);button.setMaxWidth(Double.MAX_VALUE);HBox.setHgrow(button,Priority.ALWAYS);addSubtleHover(button);}
+        StackPane finalHost=host;boolean[] dismissed={false};
+        cancel.setOnAction(e->{if(dismissed[0])return;dismissed[0]=true;finalHost.getChildren().remove(overlay);});
+        ok.setOnAction(e->{if(dismissed[0])return;dismissed[0]=true;ok.setDisable(true);finalHost.getChildren().remove(overlay);confirmed.run();});
+        HBox actions=new HBox(16,cancel,ok);actions.setAlignment(Pos.CENTER);VBox.setMargin(actions,new Insets(20,0,4,0));
+        VBox card=new VBox(20,brand,title,message,actions);card.setAlignment(Pos.CENTER);card.setPadding(new Insets(30,40,30,40));card.setMaxSize(600,Region.USE_PREF_SIZE);card.setStyle("-fx-background-color:white;-fx-background-radius:24;");
+        overlay.getChildren().add(card);host.getChildren().add(overlay);
+    }
+    public static void styleDialog(Dialog<?> dialog){dialog.getDialogPane().getStylesheets().add(ScreenUtil.class.getResource("/style.css").toExternalForm());}
+    public static <T> Dialog<T> styledDialog(){Dialog<T> dialog=new Dialog<>();styleDialog(dialog);return dialog;}
+    public static Optional<String> prompt(String title,String label,String initial){TextInputDialog d=new TextInputDialog(initial);styleDialog(d);d.setTitle(title);d.setHeaderText(null);d.setContentText(label);return d.showAndWait();}
     public static double number(String value,String label){try{return Double.parseDouble(value.trim());}catch(Exception e){throw new IllegalArgumentException(label+" must be a valid number.");}}
     public static int whole(String value,String label){try{return Integer.parseInt(value.trim());}catch(Exception e){throw new IllegalArgumentException(label+" must be a whole number.");}}
 }

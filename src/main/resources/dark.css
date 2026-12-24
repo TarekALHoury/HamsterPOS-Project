@@ -3,3 +3,62 @@
 .card, .table-view, .list-view, .text-area, .text-field, .combo-box { -fx-background-color: #272730; -fx-control-inner-background: #272730; -fx-text-fill: #f1f1f5; }
 .cart-line { -fx-background-color: #30303a; }
 .hint { -fx-text-fill: #aaa8b5 !important; }
+.section-navigation { -fx-background-color: #27232e; }
+.customization-dialog .option-editor-card { -fx-background-color: #302b38; -fx-border-color: #51465e; }
+.customization-dialog .add-option-button { -fx-background-color: #3d2c50; -fx-text-fill: #d7adff; }
+.customization-dialog .add-option-button:hover { -fx-background-color: #513765; }
+.customization-dialog .label, .customization-dialog .check-box { -fx-text-fill: #ededf4; }
+.customization-dialog .text-field, .customization-dialog .text-area, .customization-dialog .combo-box { -fx-text-fill: #20202a; -fx-background-color: white; }
+.app-sidebar { -fx-background-color: #201824; }
+.sidebar-cashier { -fx-text-fill: #aea5b5; }
+.app-sidebar .sidebar-item { -fx-text-fill: #f5f1f8; }
+.sidebar-icon, .sidebar-close-icon { -fx-stroke: #ddd5e3; }
+.app-sidebar .sidebar-item:hover, .app-sidebar .sidebar-item:focused { -fx-background-color: #392d42; }
+.app-sidebar .sidebar-item.sidebar-active, .app-sidebar .sidebar-item.sidebar-active:hover, .app-sidebar .sidebar-item.sidebar-active:focused { -fx-background-color: #eadcff; -fx-text-fill: #6c16ad; }
+.sidebar-active .sidebar-icon { -fx-stroke: #7d1dca; }
+.app-sidebar .sidebar-close { -fx-background-color: #372c3d; }
+.app-sidebar .sidebar-close:hover { -fx-background-color: #493752; }
+.sidebar-divider .line { -fx-border-color: #493e50; }
+.app-sidebar .sidebar-item.sidebar-logout { -fx-text-fill: #ffb7bc; }
+.app-sidebar .sidebar-item.sidebar-logout:hover { -fx-background-color: #452b35; }
+.sidebar-logout .sidebar-icon { -fx-stroke: #f0808e; }
+.inventory-dialog .label { -fx-text-fill: #ededf4; }
+.inventory-page .combo-box > .list-cell { -fx-text-fill: #ededf4; }
+
+/* The same TableView rules use a dark palette, including popup tables. */
+.table-view {
+    -table-surface: #27232e;
+    -table-alternate: #2c2734;
+    -table-header: #393042;
+    -table-border: #51455f;
+    -table-separator: #3b3345;
+    -table-text: #eee9f5;
+    -table-muted: #b1a5be;
+    -table-hover: #40314f;
+    -table-selected: #563475;
+    -table-selected-text: #f6eeff;
+    -table-zero: #ff8d9f;
+    -fx-background-color: -table-surface;
+    -fx-control-inner-background: -table-surface;
+}
+
+.history-page {
+    -history-surface: #27232e;
+    -history-border: #4b4057;
+    -history-text: #f2edf7;
+    -history-muted: #b6a9c3;
+    -history-hover: #33283f;
+    -history-line: #322a3c;
+}
+.history-page .label.history-status.history-status-completed { -fx-background-color: #244b36; -fx-text-fill: #a5e5bd; }
+.history-page .label.history-status.history-status-refunded { -fx-background-color: #533c24; -fx-text-fill: #ffcd88; }
+.history-page .label.history-status.history-status-voided { -fx-background-color: #542b36; -fx-text-fill: #ffb3c2; }
+.history-view-toggle { -fx-background-color: #302739; -fx-border-color: #594565; }
+.history-view-toggle:selected { -fx-background-color: #513267; -fx-border-color: #af72e6; }
+.history-view-toggle .history-icon, .history-icon { -fx-stroke: #c6a5e4; }
+.history-view-toggle:selected .history-icon { -fx-stroke: #ead8ff; }
+.history-receipt-button:hover { -fx-background-color: #513267; }
+.history-page .combo-box-base > .list-cell { -fx-text-fill: #f2edf7; }
+.register-summary { -fx-background-color: #27212f; -fx-border-color: #4d4158; }
+.register-metric { -fx-border-color: transparent transparent #4d4158 transparent; }
+.register-user-selected { -fx-background-color: #53336c; -fx-text-fill: #f4e8ff; }

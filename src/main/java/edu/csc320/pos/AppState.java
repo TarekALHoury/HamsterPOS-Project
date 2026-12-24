@@ -1,11 +1,19 @@
 package edu.csc320.pos;
 
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.beans.property.ReadOnlyStringProperty;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
+import javafx.util.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import static edu.csc320.pos.Models.*;
 
 /** Holds the current user/order and handles screen navigation. */
@@ -16,9 +24,20 @@ public class AppState {
     private User currentUser;
     private DiningTable currentTable;
     private Integer currentOrderId;
+    private double orderDiscount;
+    private Customer customer;
     private boolean darkMode;
+    private final ReadOnlyStringWrapper currentDateTime = new ReadOnlyStringWrapper();
+    private final Timeline clock;
+    private static final DateTimeFormatter HEADER_TIME = DateTimeFormatter.ofPattern("MMM dd, HH:mm", Locale.ENGLISH);
 
-    public AppState(Stage stage, Database database) { this.stage = stage; this.database = database; }
+    public AppState(Stage stage, Database database) {
+        this.stage = stage; this.database = database;
+        updateClock();
+        clock = new Timeline(new KeyFrame(Duration.ZERO, e -> updateClock()), new KeyFrame(Duration.seconds(1)));
+        clock.setCycleCount(Timeline.INDEFINITE);
+        clock.play();
+    }
     public Database db() { return database; }
     public List<CartItem> cart() { return cart; }
     public User user() { return currentUser; }
@@ -26,8 +45,8 @@ public class AppState {
     public DiningTable table() { return currentTable; }
     public Integer orderId() { return currentOrderId; }
     public void startOrder(DiningTable table) {
-        currentTable = table; currentOrderId = table == null ? null : table.openOrderId(); cart.clear();
-        if (currentOrderId != null) cart.addAll(database.loadCart(currentOrderId));
+        currentTable = table; currentOrderId = table == null ? null : table.openOrderId(); cart.clear();orderDiscount=0;customer=null;
+        if (currentOrderId != null) {cart.addAll(database.loadCart(currentOrderId));OrderState state=database.loadOrderState(currentOrderId);orderDiscount=state.orderDiscount();customer=state.customer();}
     }
     public void setOrderId(Integer id) { currentOrderId = id; }
     /** Saves a table order as soon as it contains an item so its table shows as occupied. */
@@ -35,22 +54,48 @@ public class AppState {
         if (currentTable == null) return;
         if (cart.isEmpty() && currentOrderId != null) {
             database.cancelOpenOrder(currentOrderId, currentTable.id()); currentOrderId = null;
-        } else if (!cart.isEmpty()) currentOrderId = database.saveOpenOrder(currentUser, currentTable, cart, currentOrderId);
+        } else if (!cart.isEmpty()) currentOrderId = database.saveOpenOrder(currentUser,currentTable,cart,currentOrderId,orderDiscount,customer==null?null:customer.id());
     }
-    public double subtotal() { return cart.stream().mapToDouble(CartItem::total).sum(); }
-    public void clearOrder() { cart.clear(); currentTable = null; currentOrderId = null; }
+    public double subtotal() { return cart.stream().mapToDouble(CartItem::subtotal).sum(); }
+    public double itemDiscounts(){return cart.stream().mapToDouble(CartItem::discount).sum();}
+    public double orderDiscount(){return Math.min(orderDiscount,Math.max(0,subtotal()-itemDiscounts()));}
+    public void setOrderDiscount(double value){orderDiscount=Math.max(0,Math.min(value,Math.max(0,subtotal()-itemDiscounts())));}
+    public double totalDiscount(){return itemDiscounts()+orderDiscount();}
+    public double total(){return Math.max(0,subtotal()-totalDiscount());}
+    public Customer customer(){return customer;}
+    public void setCustomer(Customer value){customer=value;}
+    public void clearOrder() { cart.clear(); currentTable = null; currentOrderId = null;orderDiscount=0;customer=null; }
+    public void clearCurrentCart(){cart.clear();orderDiscount=0;if(currentTable!=null&&currentOrderId!=null){database.cancelOpenOrder(currentOrderId,currentTable.id());currentOrderId=null;}else if(currentOrderId!=null){database.cancelOpenOrder(currentOrderId,0);currentOrderId=null;}}
+    public CurrencySettings currencySettings(){boolean usd=Boolean.parseBoolean(database.setting("currency_usd_enabled"));boolean lbp=Boolean.parseBoolean(database.setting("currency_lbp_enabled"));double rate;try{rate=Double.parseDouble(database.setting("usd_lbp_rate"));}catch(Exception e){rate=89500;}if(!usd&&!lbp)usd=true;return new CurrencySettings(usd,lbp,rate);}
+    public String usd(double value){return "$"+String.format(Locale.US,"%,.2f",value);}
+    public String lbp(double usdValue){return String.format(Locale.US,"%,.0f LBP",usdValue*currencySettings().usdToLbp());}
+    public String primaryMoney(double usdValue){return currencySettings().usdEnabled()?usd(usdValue):lbp(usdValue);}
     public boolean darkMode() { return darkMode; }
     public void setDarkMode(boolean dark) { darkMode = dark; }
+    public ReadOnlyStringProperty currentDateTimeProperty() { return currentDateTime.getReadOnlyProperty(); }
+    private void updateClock() { currentDateTime.set(LocalDateTime.now().format(HEADER_TIME)); }
+    public void stop() { clock.stop(); }
 
     public void show(Parent root, String title) {
-        StackPane appFrame=new StackPane(root);appFrame.getStyleClass().add("app-frame");
-        Scene scene = new Scene(appFrame, 1180, 760);
-        scene.getStylesheets().add(Main.class.getResource("/style.css").toExternalForm());
+        Scene scene = stage.getScene();
+        boolean firstPage = scene == null;
+        if (firstPage) {
+            StackPane appFrame = new StackPane(root);
+            appFrame.getStyleClass().add("app-frame");
+            scene = new Scene(appFrame, 1180, 760);
+            stage.setScene(scene);
+            stage.setMinWidth(960);
+            stage.setMinHeight(640);
+        } else {
+            ((StackPane) scene.getRoot()).getChildren().setAll(root);
+        }
+        scene.getStylesheets().setAll(Main.class.getResource("/style.css").toExternalForm());
         if (darkMode) scene.getStylesheets().add(Main.class.getResource("/dark.css").toExternalForm());
-        stage.setTitle("Hamster POS — " + title); stage.setScene(scene); stage.setMinWidth(960); stage.setMinHeight(640); stage.show();
+        stage.setTitle("Hamster — " + title);
+        if (firstPage) stage.show();
     }
     public void showLogin() { show(new LoginPage(this).view(), "Login"); }
     public void showTables() { show(new TablesPage(this).view(), "Tables"); }
     public void showSales() { show(new SalesPage(this).view(), "Sales"); }
-    public void showCheckout() { show(new CheckoutPage(this).view(), "Checkout"); }
+    public void showCheckout() { new CheckoutPage(this).show((StackPane) stage.getScene().getRoot()); }
 }

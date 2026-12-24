@@ -13,6 +13,7 @@ import javafx.scene.effect.DropShadow;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.SVGPath;
 import javafx.util.Duration;
 import static edu.csc320.pos.Models.*;
 
@@ -26,12 +27,11 @@ public class TablesPage {
 
     public Parent view(){
         buildFloorButtons();
-        Button floors=nav("▦  FLOORS",true);
-        Button takeaway=nav("▣  TAKE AWAY & DELIVERY",false);
-        Button fast=nav("⚡  FAST SALES",false);fast.setOnAction(e->{app.startOrder(null);app.showSales();});
-        Button reservations=nav("▤  RESERVATIONS",false);reservations.setOnAction(e->ScreenUtil.info("No reservations are currently recorded."));
-        HBox topNav=new HBox(12,floors,takeaway,fast,reservations);topNav.getChildren().forEach(n->HBox.setHgrow(n,Priority.ALWAYS));
-        HBox controls=new HBox(12,new Label("Floor:"),floorButtons);controls.setAlignment(Pos.CENTER_LEFT);
+        Button floors=nav("FLOORS",true);
+        floors.setGraphic(icon("M3 3 H10 V10 H3 Z M14 3 H21 V10 H14 Z M3 14 H10 V21 H3 Z M14 14 H21 V21 H14 Z",Color.WHITE));
+        Button fast=nav("FAST SALES",false);fast.setGraphic(icon("M14 2 L4 14 H11 L10 22 L20 10 H13 Z",Color.web("#333333")));fast.setOnAction(e->{app.startOrder(null);app.showSales();});
+        HBox topNav=new HBox(12,floors,fast);topNav.getChildren().forEach(n->HBox.setHgrow(n,Priority.ALWAYS));
+        HBox controls=new HBox(floorButtons);controls.setAlignment(Pos.CENTER_LEFT);
         tiles.setPrefColumns(6);tiles.setPadding(new Insets(8));
         ScrollPane scroll=new ScrollPane(tiles);scroll.setFitToWidth(true);scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         VBox body=new VBox(18,topNav,controls,scroll);body.setPadding(new Insets(18));VBox.setVgrow(scroll,Priority.ALWAYS);
@@ -47,13 +47,15 @@ public class TablesPage {
         }
     }
 
-    private Button nav(String text,boolean selected){Button button=new Button(text);button.getStyleClass().add(selected?"top-nav-selected":"top-nav-button");button.setMaxWidth(Double.MAX_VALUE);ScreenUtil.addSubtleHover(button);return button;}
+    private Button nav(String text,boolean selected){Button button=new Button(text);button.getStyleClass().add(selected?"top-nav-selected":"top-nav-button");button.setGraphicTextGap(10);button.setMaxWidth(Double.MAX_VALUE);ScreenUtil.addSubtleHover(button);return button;}
+
+    private Node icon(String path,Color color){SVGPath shape=new SVGPath();shape.setContent(path);shape.setFill(Color.TRANSPARENT);shape.setStroke(color);shape.setStrokeWidth(2);shape.setStrokeLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);StackPane frame=new StackPane(shape);frame.setMinSize(24,24);frame.setPrefSize(24,24);frame.setMaxSize(24,24);return frame;}
 
     private void loadTables(){
         tiles.getChildren().clear();if(selectedFloor==null)return;
         for(DiningTable table:app.db().tables(selectedFloor)){
             Label name=new Label(table.name());name.getStyleClass().add("table-name");
-            Label seats=new Label("●  "+table.seats()+" seats");
+            Label seats=new Label(table.seats()+" seats");seats.setGraphic(icon("M16 7 A4 4 0 1 0 8 7 A4 4 0 1 0 16 7 M4 22 V20 C4 12 20 12 20 20 V22",table.occupied()?Color.WHITE:Color.web("#333333")));seats.setGraphicTextGap(7);
             Label state=new Label(table.occupied()?"Open order #"+table.openOrderId():"Available");
             VBox card=new VBox(9,name,seats,state);card.setAlignment(Pos.CENTER);card.setPrefSize(185,135);card.setUserData(table);
             card.getStyleClass().addAll("table-card",table.occupied()?"table-card-occupied":"table-card-available");

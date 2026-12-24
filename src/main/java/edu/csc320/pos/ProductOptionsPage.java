@@ -1,22 +1,30 @@
 package edu.csc320.pos;
 
-import javafx.geometry.*;import javafx.scene.Parent;import javafx.scene.control.*;import javafx.scene.layout.*;import java.util.*;
+import javafx.scene.Parent;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.geometry.Insets;
+import java.util.*;
+import java.util.function.BooleanSupplier;
 import static edu.csc320.pos.Models.*;
 
-/** Full-screen product customizer, matching the main touch workflow. */
 public class ProductOptionsPage {
-    private final AppState app;private final Product product;private final List<AddOn> options;private final Map<String,ToggleGroup> requiredGroups=new LinkedHashMap<>();private final Map<Toggle,AddOn> choices=new HashMap<>();private final List<ToggleButton> optionalChoices=new ArrayList<>();private final Label addLabel=new Label();private final Button addButton=ScreenUtil.primary("");
+    private final AppState app;private final Product product;private final List<AddOn> options;
+    private final Map<AddOn,BooleanSupplier> choices=new LinkedHashMap<>();
+    private final Set<String> required=new HashSet<>();private final Button add=ScreenUtil.primary("Add to cart");
     public ProductOptionsPage(AppState app,Product product,List<AddOn> options){this.app=app;this.product=product;this.options=options;}
-    public Parent view(){
-        VBox optionGroups=new VBox(22);optionGroups.setPadding(new Insets(20));Label title=ScreenUtil.heading(product.name());Label unit=new Label("Unit price: "+money(product.price()));unit.getStyleClass().add("hint");optionGroups.getChildren().addAll(title,unit,new Separator());for(String group:options.stream().map(AddOn::groupName).distinct().toList())optionGroups.getChildren().add(group(group));
-        Region spacer=new Region();VBox.setVgrow(spacer,Priority.ALWAYS);Button cancel=new Button("CANCEL");ScreenUtil.addSubtleHover(cancel);cancel.setOnAction(e->app.showSales());addButton.setOnAction(e->addToCart());HBox actions=new HBox(12,cancel,addButton);HBox.setHgrow(cancel,Priority.ALWAYS);HBox.setHgrow(addButton,Priority.ALWAYS);cancel.setMaxWidth(Double.MAX_VALUE);addButton.setMaxWidth(Double.MAX_VALUE);actions.getStyleClass().add("option-actions");optionGroups.getChildren().addAll(spacer,addLabel,actions);updateAddButton();
-        ScrollPane optionScroll=new ScrollPane(optionGroups);optionScroll.setFitToWidth(true);optionScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);BorderPane content=new BorderPane();content.setLeft(cartPreview());content.setCenter(optionScroll);return ScreenUtil.shell(app,"Customize",content);
+    public Parent view(){VBox groups=new VBox(18,ScreenUtil.heading(product.name()),new Label("Unit price: "+app.primaryMoney(product.price())));groups.setPadding(new Insets(20));CustomizationStore store=new CustomizationStore(app.db());
+        for(String name:options.stream().map(AddOn::groupName).distinct().toList()){
+            var meta=store.group(name);if(meta.required())required.add(name);VBox group=ScreenUtil.card(ScreenUtil.heading(name),new Label((meta.single()?"Single Choice":"Multiple Choice")+" · "+(meta.required()?"Required":"Optional")));if(!meta.description().isBlank())group.getChildren().add(new Label(meta.description()));ToggleGroup radioGroup=new ToggleGroup();
+            for(AddOn option:options.stream().filter(o->o.groupName().equals(name)).toList()){
+                String text=option.name()+"  +"+app.primaryMoney(option.price());
+                if(meta.single()){RadioButton radio=new RadioButton(text);radio.setToggleGroup(radioGroup);radio.selectedProperty().addListener((o,a,b)->refresh());choices.put(option,radio::isSelected);group.getChildren().add(radio);}
+                else {CheckBox box=new CheckBox(text);box.selectedProperty().addListener((o,a,b)->refresh());choices.put(option,box::isSelected);group.getChildren().add(box);}
+            }
+            if(meta.single()&&!meta.required()){Button skip=new Button("Clear selection");skip.setOnAction(e->radioGroup.selectToggle(null));group.getChildren().add(skip);}groups.getChildren().add(group);
+        }
+        Button cancel=new Button("Cancel");cancel.setOnAction(e->app.showSales());add.setOnAction(e->{if(add.isDisabled())return;app.cart().add(new CartItem(product,1,selected()));app.persistCurrentTableOrder();app.showSales();});groups.getChildren().add(new HBox(12,cancel,add));refresh();ScrollPane scroll=new ScrollPane(groups);scroll.setFitToWidth(true);BorderPane content=new BorderPane(scroll);VBox receipt=ScreenUtil.card(ScreenUtil.heading(app.table()==null?"Fast Sale":app.table().name()));receipt.setPrefWidth(330);receipt.getStyleClass().add("sales-cart");for(CartItem line:app.cart())receipt.getChildren().add(new Label(line.quantity()+" × "+line.product().name()));Region space=new Region();VBox.setVgrow(space,Priority.ALWAYS);receipt.getChildren().addAll(space,new Label("Total "+app.primaryMoney(app.total())));content.setLeft(receipt);return ScreenUtil.shell(app,"Customize",content);
     }
-    private VBox group(String name){boolean required=options.stream().anyMatch(a->a.groupName().equals(name)&&a.required());Label heading=ScreenUtil.heading(name);Label badge=new Label(required?"Required":"Optional");badge.getStyleClass().add(required?"required-badge":"optional-badge");Region gap=new Region();HBox.setHgrow(gap,Priority.ALWAYS);HBox header=new HBox(heading,gap,badge);header.setAlignment(Pos.CENTER);FlowPane buttons=new FlowPane(12,12);if(required){ToggleGroup tg=new ToggleGroup();requiredGroups.put(name,tg);for(AddOn option:options.stream().filter(a->a.groupName().equals(name)).toList()){ToggleButton b=choiceButton(option);b.setToggleGroup(tg);choices.put(b,option);buttons.getChildren().add(b);}tg.selectedToggleProperty().addListener((o,a,b)->updateAddButton());}else for(AddOn option:options.stream().filter(a->a.groupName().equals(name)).toList()){ToggleButton b=choiceButton(option);b.selectedProperty().addListener((o,a,v)->updateAddButton());optionalChoices.add(b);buttons.getChildren().add(b);}return new VBox(10,header,buttons);}
-    private ToggleButton choiceButton(AddOn option){ToggleButton b=new ToggleButton(option.name()+(option.price()>0?"\n+"+money(option.price()):""));b.getStyleClass().add("option-choice");b.setUserData(option);ScreenUtil.addSubtleHover(b);return b;}
-    private VBox cartPreview(){Label table=ScreenUtil.heading(app.table()==null?"Fast Sale":app.table().name());VBox preview=new VBox(7);if(app.cart().isEmpty())preview.getChildren().add(new Label("No items yet"));else for(CartItem i:app.cart())preview.getChildren().add(new Label(i.quantity()+" × "+i.product().name()));Region gap=new Region();VBox.setVgrow(gap,Priority.ALWAYS);Label total=new Label("Total  "+money(app.subtotal()));total.getStyleClass().add("checkout-total");VBox box=new VBox(14,table,new Separator(),preview,gap,total);box.setPadding(new Insets(18));box.setPrefWidth(330);box.getStyleClass().add("sales-cart");return box;}
-    private void updateAddButton(){List<AddOn> selected=selected();double price=product.price()+selected.stream().mapToDouble(AddOn::price).sum();boolean ready=requiredGroups.values().stream().allMatch(g->g.getSelectedToggle()!=null);addButton.setDisable(!ready);addButton.setText("ADD TO CART  ·  "+money(price));addLabel.setText(ready?"":"Choose one option from each required group.");addLabel.getStyleClass().add("error-label");}
-    private List<AddOn> selected(){List<AddOn> selected=new ArrayList<>();requiredGroups.values().stream().map(ToggleGroup::getSelectedToggle).filter(Objects::nonNull).map(choices::get).forEach(selected::add);optionalChoices.stream().filter(ToggleButton::isSelected).map(b->(AddOn)b.getUserData()).forEach(selected::add);return selected;}
-    private void addToCart(){app.cart().add(new CartItem(product,1,selected()));app.persistCurrentTableOrder();app.showSales();}
-    private String money(double n){return app.db().setting("currency")+" "+String.format("%.2f",n);}
+    private List<AddOn> selected(){return choices.entrySet().stream().filter(e->e.getValue().getAsBoolean()).map(Map.Entry::getKey).toList();}
+    private void refresh(){List<AddOn> selected=selected();add.setDisable(required.stream().anyMatch(g->selected.stream().noneMatch(a->a.groupName().equals(g))));add.setText("Add to cart · "+app.primaryMoney(product.price()+selected.stream().mapToDouble(AddOn::price).sum()));}
 }
