@@ -62,3 +62,8 @@
 .register-summary { -fx-background-color: #27212f; -fx-border-color: #4d4158; }
 .register-metric { -fx-border-color: transparent transparent #4d4158 transparent; }
 .register-user-selected { -fx-background-color: #53336c; -fx-text-fill: #f4e8ff; }
+.dashboard-card { -fx-background-color: #282131; -fx-border-color: #493b55; }
+.dashboard-muted { -fx-text-fill: #b9acc7; }
+.dashboard-ring { -fx-stroke: #493b55; }
+.dashboard .chart-horizontal-grid-lines { -fx-stroke: #493b55; }
+.dashboard .axis { -fx-tick-label-fill: #d5c9df; }

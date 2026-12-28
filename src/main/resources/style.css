@@ -460,3 +460,17 @@
 .register-summary { -fx-padding: 18; -fx-background-color: #ffffff; -fx-background-radius: 16; -fx-border-color: #e7e0ec; -fx-border-radius: 16; }
 .register-metric { -fx-padding: 10 4 10 4; -fx-border-color: transparent transparent #eee8f2 transparent; }
 .register-user-selected { -fx-background-color: #eee0ff; -fx-text-fill: #7920c6; -fx-font-weight: bold; }
+.dashboard-card { -fx-background-color: white; -fx-background-radius: 18; -fx-border-color: #e5dfec; -fx-border-radius: 18; -fx-border-width: 1; }
+.dashboard-muted { -fx-text-fill: #80758b; -fx-font-size: 12; }
+.dashboard .progress-bar > .bar { -fx-background-color: #9229ef; -fx-background-radius: 6; -fx-background-insets: 0; }
+.dashboard .progress-bar > .track { -fx-background-color: #f0e6fa; -fx-background-radius: 6; }
+.dashboard .chart-series-line { -fx-stroke: #9229ef; -fx-stroke-width: 2.5; }
+.dashboard .chart-plot-background { -fx-background-color: transparent; }
+.dashboard .chart-vertical-grid-lines { -fx-stroke: transparent; }
+.dashboard .chart-horizontal-grid-lines { -fx-stroke: #e8e0ef; }
+.dashboard-ring { -fx-stroke: #ece5f2; }
+.dashboard-color-0 { -fx-stroke: #9229ef; }
+.dashboard-color-1 { -fx-stroke: #b37ae9; }
+.dashboard-color-2 { -fx-stroke: #d5b8f5; }
+.dashboard-color-3 { -fx-stroke: #d44c6b; }
+.dashboard-color-4 { -fx-stroke: #64259e; }
