@@ -4,7 +4,7 @@ A CSC320 JavaFX course project with SQLite persistence. The UI and all controls 
 
 ## Run
 
-Requirements: JDK 21+ and Maven.
+Requirements: JDK 25+ and Maven.
 
 ```bash
 mvn clean javafx:run
