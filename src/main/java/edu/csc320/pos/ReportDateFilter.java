@@ -26,12 +26,15 @@ public final class ReportDateFilter extends MenuButton {
     }
     private Period period;
     public ReportDateFilter(String selection,Period period,Consumer<ReportDateFilter> changed){
+        this(selection,period,changed,new String[]{"Today","Yesterday","This Week","Last Week","This Month","Last Month","Custom Date Range"});
+    }
+    public ReportDateFilter(String selection,Period period,Consumer<ReportDateFilter> changed,String[] presets){
         super(selection);this.period=period;
         getStyleClass().add("report-date-filter");
-        for(String name:new String[]{"Today","Yesterday","This Week","Last Week","This Month","Last Month","Custom Date Range"}){
+        for(String name:presets){
             MenuItem item=new MenuItem(name);
             item.setOnAction(event->{
-                Period next=name.equals("Custom Date Range")?custom():preset(name,LocalDate.now());
+                Period next=name.startsWith("Custom")?custom():preset(name,LocalDate.now());
                 if(next!=null){this.period=next;setText(name);changed.accept(this);}
             });
             getItems().add(item);
@@ -47,6 +50,7 @@ public final class ReportDateFilter extends MenuButton {
             case "This Week"->new Period(monday,monday.plusDays(6));
             case "Last Week"->new Period(monday.minusWeeks(1),monday.minusDays(1));
             case "This Month"->new Period(month,month.plusMonths(1).minusDays(1));
+            case "This Year"->new Period(today.withDayOfYear(1),LocalDate.of(today.getYear(),12,31));
             case "Last Month"->new Period(month.minusMonths(1),month.minusDays(1));
             default->throw new IllegalArgumentException("Unknown date preset: "+name);
         };

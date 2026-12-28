@@ -65,5 +65,8 @@
 .dashboard-card { -fx-background-color: #282131; -fx-border-color: #493b55; }
 .dashboard-muted { -fx-text-fill: #b9acc7; }
 .dashboard-ring { -fx-stroke: #493b55; }
+.transactions-table-header { -fx-background-color: #33283f; }
+.transactions-table-row { -fx-background-color: #282131; -fx-border-color: transparent transparent #493b55 transparent; }
+.transactions-details { -fx-background-color: #302639; -fx-border-color: transparent transparent #493b55 transparent; }
 .dashboard .chart-horizontal-grid-lines { -fx-stroke: #493b55; }
 .dashboard .axis { -fx-tick-label-fill: #d5c9df; }

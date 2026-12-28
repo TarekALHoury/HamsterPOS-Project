@@ -6,6 +6,22 @@ import java.time.LocalDate;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TransactionsStoreTest {
+    @Test void receiptItemsUseTicketIdAndLatestCorrection()throws Exception{
+        try(var db=DriverManager.getConnection("jdbc:sqlite::memory:");var s=db.createStatement()){
+            s.execute("CREATE TABLE order_items(order_id,product_id,product_name,quantity,unit_price,discount)");
+            s.execute("CREATE TABLE ticket_revisions(id,order_id)");
+            s.execute("CREATE TABLE ticket_revision_lines(revision_id,product_id,product_name,quantity,unit_price,discount)");
+            s.execute("INSERT INTO order_items VALUES(1,10,'Original',2,8,1),(2,20,'Other',1,5,0)");
+            var store=new TransactionsStore(db);
+            assertEquals(15,store.items(1).getFirst().net());
+            s.execute("INSERT INTO ticket_revisions VALUES(1,1),(2,1)");
+            s.execute("INSERT INTO ticket_revision_lines VALUES(1,11,'Earlier',1,15,0),(2,12,'Corrected',3,6,3)");
+            var items=store.items(1);
+            assertEquals(1,items.size());assertEquals("Corrected",items.getFirst().product());
+            assertEquals(3,items.getFirst().quantity());assertEquals(15,items.getFirst().net());
+            assertTrue(store.items(99).isEmpty());
+        }
+    }
     @Test void filtersAndTotalsDoNotMultiplySplitTenders()throws Exception{
         try(var db=DriverManager.getConnection("jdbc:sqlite::memory:");var s=db.createStatement()){
             s.execute("CREATE TABLE orders(id,user_id,table_id,customer_id,created_at,completed_at,total,status,payment_method,discount)");

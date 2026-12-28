@@ -12,6 +12,27 @@ public final class TransactionsStore {
     public record Filter(ReportDateFilter.Period period,String search,Integer customer,
                          String status,String payment,String service,Integer staff){}
     public record Row(Models.SaleSummary sale,String phone,String payment,int items,double discount){}
+    public record Item(String code,String product,int quantity,double net){}
+    public List<Item> items(int ticket)throws SQLException{
+        List<Item> result=new ArrayList<>();
+        // Match the receipt's latest correction, when one exists.
+        String sql="""
+            SELECT CAST(product_id AS TEXT),product_name,quantity,
+                   MAX(0,quantity*unit_price-COALESCE(discount,0))
+            FROM ticket_revision_lines
+            WHERE revision_id=(SELECT MAX(id) FROM ticket_revisions WHERE order_id=?)
+            UNION ALL
+            SELECT CAST(product_id AS TEXT),product_name,quantity,
+                   MAX(0,quantity*unit_price-COALESCE(discount,0))
+            FROM order_items WHERE order_id=?
+            AND NOT EXISTS(SELECT 1 FROM ticket_revisions WHERE order_id=?)
+            """;
+        try(var s=db.prepareStatement(sql)){
+            s.setInt(1,ticket);s.setInt(2,ticket);s.setInt(3,ticket);
+            try(var r=s.executeQuery()){while(r.next())result.add(new Item(r.getString(1),r.getString(2),r.getInt(3),r.getDouble(4)));}
+        }
+        return result;
+    }
     public record Summary(long count,long active,double sales,double discounts){
         public double average(){return count==0?0:sales/count;}
     }

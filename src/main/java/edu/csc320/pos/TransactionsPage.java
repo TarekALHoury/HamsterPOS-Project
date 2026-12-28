@@ -14,56 +14,43 @@ import static edu.csc320.pos.TransactionsStore.*;
 public final class TransactionsPage {
     private final AppState app;
     private final TransactionsStore store;
-    private final TableView<Row> table=new TableView<>();
+    private final VBox table=new VBox();
     private final FlowPane cards=new FlowPane(12,12);
     private final Label notice=new Label(),dates=new Label();
     private final TextField search=new TextField();
-    private final ComboBox<Choice> customers=new ComboBox<>(),staff=new ComboBox<>();
-    private final ComboBox<String> status=choices("All statuses","COMPLETED","OPEN","VOIDED","REFUNDED");
-    private final ComboBox<String> payment=choices("All payments","CASH","CARD","MIXED");
-    private final ComboBox<String> service=choices("All services","Table","Fast Sales");
+    private final ComboBox<Choice> customers=new ComboBox<>();
     private ReportDateFilter.Period period=ReportDateFilter.preset("Today",LocalDate.now());
     public TransactionsPage(AppState app){this.app=app;store=new TransactionsStore(app.db().connection());}
     public Parent view(){
         Label description=muted("All orders, including walk-ins. Figures include completed orders only. Net and gross are after discounts. Tax is not recorded by this POS; net, gross and total charged are equal.");
         search.setPromptText("Name, phone or ticket #");search.setPrefWidth(250);
-        ReportDateFilter date=new ReportDateFilter("Today",period,f->{period=f.period();refresh();});
+        ReportDateFilter date=new ReportDateFilter("Today",period,f->{period=f.period();refresh();},new String[]{"Today","Yesterday","This Month","This Year","Custom Range"});
+        date.getStyleClass().add("transactions-date");
         customers.getItems().addAll(new Choice(-1,"All customers"),new Choice(0,"Walk-in"));
-        staff.getItems().add(new Choice(-1,"All staff"));
-        try{customers.getItems().addAll(store.customers());staff.getItems().addAll(store.staff());}
+        try{customers.getItems().addAll(store.customers());}
         catch(Exception ex){ScreenUtil.error("Could not load report filters: "+ex.getMessage());}
-        customers.getSelectionModel().selectFirst();staff.getSelectionModel().selectFirst();
-        MenuButton more=new MenuButton("More filters");
-        VBox options=new VBox(10,new Label("Status"),status,new Label("Payment method"),payment,new Label("Service type"),service,new Label("Staff"),staff);
-        options.setPadding(new Insets(12));CustomMenuItem item=new CustomMenuItem(options,false);more.getItems().add(item);
-        buildTable();
-        MenuButton columns=new MenuButton("Columns");
-        for(var column:table.getColumns()){
-            if(column.getText().isEmpty())continue;
-            CheckMenuItem choice=new CheckMenuItem(column.getText());choice.setSelected(true);
-            column.visibleProperty().bind(choice.selectedProperty());columns.getItems().add(choice);
-        }
-        FlowPane filters=new FlowPane(10,10,search,date,customers,more,columns);
+        customers.getSelectionModel().selectFirst();
+        FlowPane filters=new FlowPane(10,10,search,date,customers);
+        ScrollPane tableScroll=new ScrollPane(table);
+        tableScroll.setFitToWidth(true);tableScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.ALWAYS);
+        tableScroll.setMinWidth(0);tableScroll.setPrefViewportHeight(480);
+        tableScroll.getStyleClass().add("history-scroll");
         dates.getStyleClass().add("dashboard-muted");notice.getStyleClass().add("dashboard-muted");
-        VBox body=new VBox(16,ScreenUtil.heading("Transactions"),description,filters,dates,notice,cards,table);
+        VBox body=new VBox(16,ScreenUtil.heading("Transactions"),description,filters,dates,notice,cards,tableScroll);
         body.setPadding(new Insets(18));body.setMinWidth(0);
-        table.setMinWidth(0);table.setMinHeight(340);table.setPrefHeight(550);
+        table.setMinWidth(1720);
         cards.prefWrapLengthProperty().bind(body.widthProperty().subtract(36));
         ScrollPane scroll=new ScrollPane(body);scroll.setFitToWidth(true);scroll.getStyleClass().add("history-scroll");
         search.textProperty().addListener((o,a,b)->refresh());
-        for(ComboBox<?> box:new ComboBox<?>[]{customers,staff,status,payment,service})box.setOnAction(e->refresh());
+        customers.setOnAction(e->refresh());
         refresh();return scroll;
     }
-    private static ComboBox<String> choices(String... values){
-        ComboBox<String> box=new ComboBox<>(FXCollections.observableArrayList(values));box.getSelectionModel().selectFirst();return box;
-    }
-    private String selected(ComboBox<String> box){return box.getSelectionModel().getSelectedIndex()==0?null:box.getValue();}
     private Integer selectedPerson(ComboBox<Choice> box){return box.getValue()==null||box.getValue().id()==-1?null:box.getValue().id();}
     private void refresh(){
         dates.setText(period.label());
         try{
-            var rows=store.rows(new Filter(period,search.getText().trim(),selectedPerson(customers),selected(status),selected(payment),selected(service),selectedPerson(staff)));
-            table.setItems(FXCollections.observableArrayList(rows));table.sort();
+            var rows=store.rows(new Filter(period,search.getText().trim(),selectedPerson(customers),null,null,null,null));
+            renderRows(rows);
             Summary summary=TransactionsStore.summarize(rows);
             notice.setText(summary.active()>0?summary.active()+" active orders listed below are excluded from these figures.":"Completed orders only; refunded and voided orders are excluded from these figures.");
             cards.getChildren().setAll(card("Transactions",Long.toString(summary.count()),"Completed orders"),
@@ -73,46 +60,65 @@ public final class TransactionsPage {
                 card("Average order value",money(summary.average()),"Net sales ÷ completed orders"),
                 card("Discounts",money(summary.discounts()),"Completed order discounts"),
                 card("Total charged",money(summary.sales()),"Completed orders after discounts"));
-        }catch(Exception ex){table.getItems().clear();cards.getChildren().clear();notice.setText("Could not load transactions: "+ex.getMessage());}
+        }catch(Exception ex){table.getChildren().clear();cards.getChildren().clear();notice.setText("Could not load transactions: "+ex.getMessage());}
     }
     private VBox card(String title,String value,String detail){
         Label amount=new Label(value);amount.getStyleClass().add("report-number");amount.setWrapText(true);
         VBox card=ScreenUtil.card(new Label(title),amount,muted(detail));card.getStyleClass().add("dashboard-card");
         card.setPrefWidth(230);card.setMinWidth(0);return card;
     }
-    private void buildTable(){
-        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
-        table.setPlaceholder(new Label("No transactions match these filters."));
-        TableColumn<Row,Row> arrow=new TableColumn<>("");arrow.setPrefWidth(48);arrow.setSortable(false);
-        arrow.setCellValueFactory(v->new ReadOnlyObjectWrapper<>(v.getValue()));
-        arrow.setCellFactory(c->new TableCell<>(){
-            private final Button button=new Button("›");
-            {button.setOnAction(e->{Row row=getItem();if(row!=null)new EditSalesPage(app).showReceiptOn(row.sale(),(StackPane)table.getScene().getRoot());});button.setAccessibleText("Open receipt details");}
-            @Override protected void updateItem(Row row,boolean empty){super.updateItem(row,empty);setGraphic(empty?null:button);}
-        });table.getColumns().add(arrow);
-        TableColumn<Row,String> date=column("Date",r->r.sale().time().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")),180,false);
-        column("Transaction",r->"Order",110,true);
-        column("Type",r->r.sale().tableName().equals("Fast Sale")?"Fast Sales":"On Premise (Table)",160,true);
-        column("Status",r->display(r.sale().status()),120,true);
-        column("Number",r->"Ticket #"+r.sale().id(),110,false);
-        column("Customer",r->(r.sale().customer().isBlank()?"Walk-in":r.sale().customer())+(r.phone().isBlank()?"":"\n"+r.phone()),180,false);
-        column("Station",r->"—",100,false);
-        column("Staff",r->r.sale().cashier(),150,false);
-        column("Payment",r->display(r.payment()),110,true);
-        TableColumn<Row,Integer> items=new TableColumn<>("Items");items.setCellValueFactory(v->new ReadOnlyObjectWrapper<>(v.getValue().items()));items.setPrefWidth(75);table.getColumns().add(items);
-        TableColumn<Row,Double> net=new TableColumn<>("Net");net.setCellValueFactory(v->new ReadOnlyObjectWrapper<>(v.getValue().sale().total()));net.setPrefWidth(120);
-        net.setCellFactory(c->new TableCell<>(){@Override protected void updateItem(Double value,boolean empty){super.updateItem(value,empty);setText(empty?null:money(value));}});table.getColumns().add(net);
-        date.setSortType(TableColumn.SortType.DESCENDING);table.getSortOrder().add(date);
+    private static final double[] WIDTHS={220,165,120,115,185,150,120,70,130,100,130,130};
+    private HBox cells(String[] values,boolean header){
+        HBox line=new HBox();line.setAlignment(Pos.CENTER_LEFT);
+        line.getStyleClass().add(header?"transactions-table-header":"transactions-table-row");
+        for(int i=0;i<values.length;i++){
+            Label label=new Label(values[i]);label.setWrapText(true);
+            if(!header&&(i==1||i==2||i==6))label.getStyleClass().add("transactions-badge");
+            StackPane cell=new StackPane(label);cell.setAlignment(Pos.CENTER_LEFT);
+            cell.setPadding(new Insets(10));cell.setMinWidth(WIDTHS[i]);cell.setPrefWidth(WIDTHS[i]);
+            line.getChildren().add(cell);
+        }
+        return line;
     }
-    private TableColumn<Row,String> column(String name,Function<Row,String> value,int width,boolean badge){
-        TableColumn<Row,String> column=new TableColumn<>(name);column.setPrefWidth(width);
-        column.setCellValueFactory(v->new ReadOnlyObjectWrapper<>(value.apply(v.getValue())));
-        column.setCellFactory(c->new TableCell<>(){
-            @Override protected void updateItem(String text,boolean empty){
-                super.updateItem(text,empty);setText(null);setGraphic(null);
-                if(!empty){Label label=new Label(text);if(badge)label.getStyleClass().add("transactions-badge");setGraphic(label);}
-            }
-        });table.getColumns().add(column);return column;
+    private void renderRows(java.util.List<Row> rows){
+        table.getChildren().setAll(cells(new String[]{"Date ↓","Type","Status","Number","Customer","Staff","Payment","Items","Net","Tax","Gross","Total"},true));
+        if(rows.isEmpty()){table.getChildren().add(muted("No transactions match these filters."));return;}
+        for(Row row:rows){
+            var sale=row.sale();
+            HBox line=cells(new String[]{"",sale.tableName().equals("Fast Sale")?"Fast Sales":"On Premise (Table)",
+                display(sale.status()),"Ticket #"+sale.id(),
+                (sale.customer().isBlank()?"Walk-in":sale.customer())+(row.phone().isBlank()?"":"\n"+row.phone()),
+                sale.cashier(),display(row.payment()),Integer.toString(row.items()),money(sale.total()),money(0),money(sale.total()),money(sale.total())},false);
+            Button arrow=new Button("›");arrow.setAccessibleText("Expand receipt items for ticket "+sale.id());
+            Label date=new Label(sale.time().format(DateTimeFormatter.ofPattern("MMM d, yyyy HH:mm")));
+            HBox dateCell=new HBox(8,arrow,date);dateCell.setAlignment(Pos.CENTER_LEFT);
+            ((StackPane)line.getChildren().getFirst()).getChildren().setAll(dateCell);
+            VBox details=new VBox(8);details.setVisible(false);details.setManaged(false);
+            details.getStyleClass().add("transactions-details");details.setPadding(new Insets(16,28,16,48));
+            arrow.setOnAction(e->{
+                if(details.isVisible()){details.setVisible(false);details.setManaged(false);arrow.setText("›");return;}
+                details.getChildren().clear();
+                try{
+                    GridPane nested=new GridPane();nested.setHgap(24);nested.setVgap(12);
+                    String[] titles={"Code","Product","Qty","Net","Tax","Total (incl. tax)"};
+                    for(int i=0;i<titles.length;i++)nested.add(muted(titles[i]),i,0);
+                    int index=1;
+                    for(Item item:store.items(sale.id())){
+                        String[] values={item.code()==null?"—":item.code(),item.product(),Integer.toString(item.quantity()),money(item.net()),money(0),money(item.net())};
+                        for(int i=0;i<values.length;i++){
+                            Label label=new Label(values[i]);if(i==1)label.setMinWidth(300);
+                            nested.add(label,i,index);
+                        }
+                        index++;
+                    }
+                    details.getChildren().add(nested);
+                    details.getChildren().add(muted("Item amounts include item discounts; order-level discounts are reflected in the order total."));
+                    if(index==1)details.getChildren().add(muted("No receipt items recorded."));
+                }catch(Exception ex){details.getChildren().add(muted("Could not load receipt items: "+ex.getMessage()));}
+                details.setVisible(true);details.setManaged(true);arrow.setText("⌄");
+            });
+            table.getChildren().addAll(line,details);
+        }
     }
     private static String display(String value){return value.equals("MIXED")?"Cash + Card":value.substring(0,1)+value.substring(1).toLowerCase(java.util.Locale.ROOT);}
     private Label muted(String text){Label label=new Label(text);label.setWrapText(true);label.getStyleClass().add("dashboard-muted");return label;}
