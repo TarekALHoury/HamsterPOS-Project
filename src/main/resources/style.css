@@ -475,6 +475,7 @@
 .dashboard-color-3 { -fx-stroke: #7c3aed; }
 .dashboard-donut-number { -fx-font-size: 20; -fx-font-weight: bold; }
 .dashboard-percent { -fx-font-weight: bold; }
+.transactions-badge { -fx-background-color: #9229ef; -fx-text-fill: white; -fx-background-radius: 9; -fx-padding: 4 9; -fx-font-size: 12; }
 .report-date-filter { -fx-background-color: #9229ef; -fx-background-radius: 12; -fx-padding: 10 16; }
 .report-date-filter > .label { -fx-text-fill: white; }
 .report-date-filter > .arrow-button > .arrow { -fx-background-color: white; }
