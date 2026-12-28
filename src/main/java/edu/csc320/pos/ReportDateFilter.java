@@ -60,6 +60,11 @@ public final class ReportDateFilter extends MenuButton {
         dialog.initOwner(getScene().getWindow());
         dialog.getDialogPane().getStylesheets().setAll(getScene().getStylesheets());
         DatePicker start=new DatePicker(period.start()),end=new DatePicker(period.end());
+        for(DatePicker picker:new DatePicker[]{start,end}){
+            picker.getStyleClass().add("report-range-date");
+            picker.setMinWidth(280);picker.setPrefWidth(320);picker.setMaxWidth(Double.MAX_VALUE);
+            picker.setMinHeight(42);
+        }
         start.setEditable(false);end.setEditable(false);
         Label error=new Label();error.setWrapText(true);
         VBox content=new VBox(10,new Label("Start Date"),start,new Label("End Date"),end,error);

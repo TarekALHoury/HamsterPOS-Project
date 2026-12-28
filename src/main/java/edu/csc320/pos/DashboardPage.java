@@ -116,6 +116,8 @@ public class DashboardPage {
             double value=entry.getValue();int count=counts.getOrDefault(entry.getKey(),0d).intValue();
             if(count==0&&value<=0)continue;
             String color="dashboard-color-"+(index++%5);
+            boolean refunded=title.equals("Order Status")&&entry.getKey().equals("Refunded");
+            if(refunded)color="dashboard-refunded";
             if(value>0&&total>0){
                 double angle=360*value/total;
                 Arc arc=new Arc(64,64,53,53,start,-angle);
@@ -126,6 +128,7 @@ public class DashboardPage {
             Circle dot=new Circle(4);dot.getStyleClass().add(color);dot.setStrokeWidth(4);
             String name=switch(entry.getKey()){case "CASH"->"Cash";case "CARD"->"Card";default->entry.getKey();};
             Label label=new Label(name);label.setWrapText(true);label.setMinWidth(0);
+            if(refunded)label.getStyleClass().add("dashboard-refunded");
             Label detail=muted(count+(count==1?" order":" orders")+(money?" · "+app.primaryMoney(value):""));
             VBox text=new VBox(3,label,detail);text.setMinWidth(0);HBox.setHgrow(text,Priority.ALWAYS);
             Label percent=new Label(String.format(Locale.US,"%.1f%%",total>0?value/total*100:0));

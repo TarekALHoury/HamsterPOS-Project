@@ -475,6 +475,21 @@
 .dashboard-color-3 { -fx-stroke: #7c3aed; }
 .dashboard-donut-number { -fx-font-size: 20; -fx-font-weight: bold; }
 .dashboard-percent { -fx-font-weight: bold; }
+.custom-panel { -fx-background-color: #f5f4f8; }
+.custom-rail { -fx-padding: 8; -fx-background-color: #efebf4; }
+.custom-nav { -fx-pref-width: 62; -fx-min-height: 68; -fx-font-size: 22; -fx-font-weight: bold; }
+.custom-nav:selected, .custom-option:selected { -fx-background-color: linear-gradient(to bottom, #b16af5, #9229ef); -fx-border-color: #7020b0; }
+.custom-option { -fx-background-color: white; -fx-border-color: #c9c3d0; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 12; }
+.custom-option-name { -fx-font-size: 16; -fx-font-weight: bold; }
+.custom-option:selected .label, .custom-nav:selected { -fx-text-fill: white; }
+.custom-required { -fx-background-color: #b52c29; -fx-text-fill: white; -fx-padding: 6 10; -fx-background-radius: 8; }
+.custom-optional { -fx-background-color: #e9e3f0; -fx-text-fill: #655775; -fx-padding: 6 10; -fx-background-radius: 8; }
+.custom-footer { -fx-border-color: #d9d1e3 transparent transparent transparent; }
+.dashboard-refunded { -fx-stroke: #dc3545; -fx-text-fill: #dc3545; }
+.date-picker.report-range-date { -fx-padding: 0; }
+.date-picker.report-range-date > .text-field { -fx-padding: 9 12; -fx-pref-height: 42; -fx-alignment: center-left; }
+.date-picker.report-range-date > .arrow-button { -fx-padding: 10 12; }
+.date-picker.report-range-date:focused { -fx-border-color: #9229ef; }
 .report-date-filter.transactions-date { -fx-padding: 5 10; -fx-font-size: 12; }
 .transactions-table-header { -fx-background-color: #f4effa; -fx-font-weight: bold; }
 .transactions-table-row { -fx-background-color: white; -fx-border-color: transparent transparent #e5dfec transparent; -fx-min-height: 58; }

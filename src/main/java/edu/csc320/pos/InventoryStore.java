@@ -52,7 +52,7 @@ public final class InventoryStore {
             try(PreparedStatement s=c.prepareStatement("SELECT location_id,quantity FROM location_stock WHERE product_id=? ORDER BY location_id")){s.setInt(1,p.id());try(ResultSet r=s.executeQuery()){while(r.next()){quantities.put(r.getInt(1),r.getInt(2));sum+=r.getInt(2);}}}
             int delta=p.stock()-sum;
             if(delta>=0)change(p.id(),1,delta);
-            else {int remaining=-delta;for(var entry:quantities.entrySet()){int take=Math.min(remaining,Math.max(0,entry.getValue()));change(p.id(),entry.getKey(),-take);remaining-=take;if(remaining==0)break;}}
+            else {int remaining=-delta;for(var entry:quantities.entrySet()){int take=Math.min(remaining,Math.max(0,entry.getValue()));change(p.id(),entry.getKey(),-take);remaining-=take;if(remaining==0)break;}if(remaining>0)change(p.id(),1,-remaining);}
         }
     }
     public List<Named> names(boolean locations){List<Named> out=new ArrayList<>();try(Statement s=c.createStatement();ResultSet r=s.executeQuery("SELECT id,name FROM "+(locations?"stock_locations":"suppliers")+" ORDER BY id")){while(r.next())out.add(new Named(r.getInt(1),r.getString(2)));return out;}catch(SQLException e){throw new IllegalStateException(e);}}

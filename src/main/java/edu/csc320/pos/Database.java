@@ -22,6 +22,17 @@ public class Database implements AutoCloseable {
     Connection connection() { return connection; }
     private static final DateTimeFormatter TIME = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
+    public void deleteProduct(int id){
+        try{
+            connection.setAutoCommit(false);
+            execute("DELETE FROM product_addons WHERE product_id=?",id);
+            execute("DELETE FROM products WHERE id=?",id);
+            connection.commit();
+        }catch(Exception e){
+            rollback();
+            throw new IllegalStateException("Could not delete this product. Products referenced by sales or stock history must be kept; you can mark them inactive instead.",e);
+        }finally{autoCommit();}
+    }
     public void initialize() {
         try {
             Files.createDirectories(Path.of("data"));
@@ -59,6 +70,7 @@ public class Database implements AutoCloseable {
             addColumnIfMissing("order_items","discount","REAL NOT NULL DEFAULT 0");
             try(Statement s=connection.createStatement()){s.executeUpdate("UPDATE categories SET display_order=id WHERE display_order=0");}
             seedData();
+            execute("CREATE TABLE IF NOT EXISTS order_reversals(order_id INTEGER PRIMARY KEY REFERENCES orders(id),kind TEXT NOT NULL,register_id INTEGER NOT NULL,cash REAL NOT NULL,card REAL NOT NULL,restocked INTEGER NOT NULL,method TEXT NOT NULL,created_at TEXT NOT NULL)");
             new InventoryStore(this).initialize();
             new CustomizationStore(this).initialize();
             new RegisterStore(this).initialize();
@@ -152,6 +164,7 @@ public class Database implements AutoCloseable {
     public void addTable(String floor,String name,int seats){execute("INSERT INTO dining_tables(floor,name,seats) VALUES(?,?,?)",floor,name,seats);}
 
     public int saveOpenOrder(User user,DiningTable table,List<CartItem> cart,Integer orderId,double orderDiscount,Integer customerId){
+        validateStock(cart);
         if(cart.isEmpty())throw new IllegalStateException("The order is empty.");
         try{connection.setAutoCommit(false);int id=orderId==null?insertOrder(user,table):orderId;execute("DELETE FROM order_items WHERE order_id=?",id);insertLines(id,cart);double subtotal=subtotal(cart),discount=Math.min(Math.max(0,orderDiscount),Math.max(0,subtotal-itemDiscounts(cart)));updateOrderTotals(id,subtotal,discount,customerId);if(table!=null)execute("UPDATE dining_tables SET occupied=1,open_order_id=? WHERE id=?",id,table.id());connection.commit();return id;}catch(Exception e){rollback();throw failure(e);}finally{autoCommit();}
     }
@@ -169,6 +182,7 @@ public class Database implements AutoCloseable {
     }
     /** Monetary payment values are stored in the same USD base units as order totals. */
     public int completeSale(User user,DiningTable table,List<CartItem> cart,Integer orderId,double received,double orderDiscount,Integer customerId,String method){
+        validateStock(cart);
         if(!"CASH".equals(method)&&!"CARD".equals(method))throw new IllegalArgumentException("Choose Cash or Card.");
         if(cart.isEmpty())throw new IllegalArgumentException("The order is empty.");
         if(!Double.isFinite(received)||received<0)throw new IllegalArgumentException("Enter a valid received amount.");
@@ -185,13 +199,14 @@ public class Database implements AutoCloseable {
         }catch(Exception e){throw failure(e);}
     }
     public int completeSale(User user,DiningTable table,List<CartItem> cart,Integer orderId,List<SalePayment> payments,double orderDiscount,Integer customerId){
+        validateStock(cart);
         if(cart.isEmpty()||payments.isEmpty())throw new IllegalArgumentException("Add a payment to complete the sale.");
         if(orderId!=null&&scalar("SELECT COUNT(*) FROM orders WHERE status='OPEN' AND id="+orderId)!=1)throw new IllegalStateException("This order is already completed.");
         double subtotal=subtotal(cart),discount=Math.min(Math.max(0,orderDiscount),Math.max(0,subtotal-itemDiscounts(cart))),total=Math.max(0,subtotal-itemDiscounts(cart)-discount);
         java.math.BigDecimal due=java.math.BigDecimal.valueOf(total).setScale(2,java.math.RoundingMode.HALF_UP),paid=java.math.BigDecimal.ZERO,cash=java.math.BigDecimal.ZERO;
         for(SalePayment payment:payments){
             if(!List.of("CASH","CARD").contains(payment.method())||!List.of("USD","LBP").contains(payment.currency())||payment.amount()==null||payment.baseAmount()==null||payment.exchangeRate()==null||payment.amount().signum()<=0||payment.baseAmount().signum()<=0||payment.exchangeRate().signum()<=0)throw new IllegalArgumentException("Invalid payment.");
-            java.math.BigDecimal expected=payment.currency().equals("USD")?payment.amount():payment.amount().divide(payment.exchangeRate(),2,java.math.RoundingMode.HALF_UP);
+            java.math.BigDecimal expected=payment.currency().equals("USD")?payment.amount():payment.amount().divide(payment.exchangeRate(),payment.baseAmount().scale()==2?2:12,java.math.RoundingMode.HALF_UP);
             if(expected.compareTo(payment.baseAmount())!=0)throw new IllegalArgumentException("Payment conversion does not match its exchange rate.");
             paid=paid.add(payment.baseAmount());if(payment.method().equals("CASH"))cash=cash.add(payment.baseAmount());
         }
@@ -281,7 +296,23 @@ public class Database implements AutoCloseable {
     private double scalar(String sql){try(Statement s=connection.createStatement();ResultSet r=s.executeQuery(sql)){return r.next()?r.getDouble(1):0;}catch(Exception e){throw failure(e);}}
     public boolean closeCash(User user,double opening){String date=LocalDate.now().toString();double sales=completedSalesToday(),refunds=refundsToday();try{execute("INSERT INTO cash_closes(close_date,closed_at,user_id,opening_cash,sales,refunds,expected_cash,stock_cash_in,stock_cash_out) VALUES(?,?,?,?,?,?,?,?,?)",date,now(),user.id(),opening,sales,refunds,opening+sales-refunds+stockPaymentsToday("IN",true)-stockPaymentsToday("OUT",true),stockPaymentsToday("IN",true),stockPaymentsToday("OUT",true));return true;}catch(RuntimeException e){if(e.getCause() instanceof SQLException sql&&sql.getMessage().contains("UNIQUE"))return false;throw e;}}
     public String setting(String key){try(PreparedStatement p=connection.prepareStatement("SELECT value FROM settings WHERE key=?")){p.setString(1,key);try(ResultSet r=p.executeQuery()){return r.next()?r.getString(1):"";}}catch(Exception e){throw failure(e);}}
-    public void saveSetting(String key,String value){execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",key,value);}
+    public void validateStock(List<CartItem> cart){
+        Map<Integer,Integer> quantities=new HashMap<>();
+        for(CartItem item:cart)quantities.merge(item.product().id(),item.quantity(),Integer::sum);
+        for(var entry:quantities.entrySet()){
+            ProductDetails product=productDetails(entry.getKey());
+            if(product==null||!product.active())throw new IllegalArgumentException("Product is no longer available.");
+            if(product.trackStock()&&entry.getValue()>product.stock())
+                throw new IllegalArgumentException(product.name()+": only "+product.stock()+" in stock; requested "+entry.getValue()+". Reduce the quantity.");
+        }
+    }
+    public void saveSetting(String key,String value){
+        if(key.equals("opening_cash")){
+            double amount=Double.parseDouble(value);
+            if(!Double.isFinite(amount)||amount<0)throw new IllegalArgumentException("Opening cash must be zero or positive.");
+        }
+        execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",key,value);
+    }
 
     private void execute(String sql,Object... values){try(PreparedStatement p=connection.prepareStatement(sql)){for(int i=0;i<values.length;i++)p.setObject(i+1,values[i]);p.executeUpdate();}catch(Exception e){throw failure(e);}}
     private String now(){return LocalDateTime.now().withNano(0).format(TIME);}

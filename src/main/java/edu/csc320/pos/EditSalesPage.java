@@ -130,6 +130,9 @@ public class EditSalesPage {
             receipt.getChildren().addAll(wrapped(DATE.format(sale.time())+"\nCashier: "+sale.cashier()+"\n"+location(sale)));
             if(!sale.customer().isBlank())receipt.getChildren().add(wrapped("Customer: "+sale.customer()));
             receipt.getChildren().add(new Separator());
+            try(var p=app.db().connection().prepareStatement("SELECT method,cash,card,restocked FROM order_reversals WHERE order_id=?")){
+                p.setInt(1,sale.id());try(var r=p.executeQuery()){if(r.next())receipt.getChildren().add(wrapped("Returned via "+r.getString(1)+" · Cash "+app.usd(r.getDouble(2))+" · Card "+app.usd(r.getDouble(3))+" · "+(r.getBoolean(4)?"Items restocked":"Items not restocked")));}
+            }
             for(SaleLine line:lines){
                 Label name=wrapped(line.quantity()+" × "+line.product());name.getStyleClass().add("history-line-name");HBox top=amountRow(name,app.primaryMoney(line.total()));
                 VBox item=new VBox(5,top,muted("Unit price: "+app.primaryMoney(line.unitPrice())));
@@ -178,9 +181,17 @@ public class EditSalesPage {
     private Label muted(String text){Label label=wrapped(text);label.getStyleClass().add("history-muted");return label;}
     private HBox amountRow(Label title,String value){Label amount=new Label(value);amount.setMinWidth(Region.USE_PREF_SIZE);title.setMinWidth(0);title.setWrapText(true);HBox row=new HBox(12,title,spacer(),amount);row.setAlignment(Pos.TOP_LEFT);return row;}
     private void confirmAction(SaleSummary sale,boolean refund,StackPane host,StackPane overlay,Button refundButton,Button voidButton){
+        Dialog<ButtonType> choice=new Dialog<>();choice.setTitle(refund?"Refund options":"Void options");
+        choice.initOwner(host.getScene().getWindow());choice.getDialogPane().getStylesheets().setAll(host.getScene().getStylesheets());
+        ComboBox<String> method=new ComboBox<>();method.getItems().addAll("Original methods","Cash","Card");method.setPromptText("Choose payout method");
+        ComboBox<String> stock=new ComboBox<>();stock.getItems().addAll("Return items to stock","Do not restock");stock.setPromptText("Choose stock disposition");
+        choice.getDialogPane().setContent(new VBox(12,new Label("Return the full payment using:"),method,new Label("Inventory:"),stock));
+        choice.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL,ButtonType.OK);
+        choice.getDialogPane().lookupButton(ButtonType.OK).disableProperty().bind(method.valueProperty().isNull().or(stock.valueProperty().isNull()));
+        if(choice.showAndWait().orElse(ButtonType.CANCEL)!=ButtonType.OK)return;
         ScreenUtil.confirmInApp(refund?"Refund order?":"Void order?",(refund?"Refund order #":"Void order #")+sale.id()+(refund?" in full?":"? The audit record will be preserved."),refund?"Refund":"Void",()->{
             refundButton.setDisable(true);voidButton.setDisable(true);
-            try{if(refund)app.db().refund(sale.id(),"Customer refund",app.user());else app.db().voidSale(sale.id());host.getChildren().remove(overlay);if(externalRefresh!=null)externalRefresh.run();else load();app.db().sales("").stream().filter(s->s.id()==sale.id()).findFirst().ifPresent(s->openReceipt(s,false));}
+            try{new OrderReversalStore(app.db()).reverse(sale.id(),refund,stock.getSelectionModel().getSelectedIndex()==0,method.getValue(),app.user());host.getChildren().remove(overlay);if(externalRefresh!=null)externalRefresh.run();else load();app.db().sales("").stream().filter(s->s.id()==sale.id()).findFirst().ifPresent(s->openReceipt(s,false));}
             catch(Exception ex){refundButton.setDisable(false);voidButton.setDisable(false);ScreenUtil.error(ex.getMessage());}
         });
     }

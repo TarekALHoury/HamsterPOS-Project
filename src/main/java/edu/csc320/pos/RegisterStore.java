@@ -34,7 +34,11 @@ public final class RegisterStore {
             if(r.next()&&r.getInt(1)==0){try(PreparedStatement p=c().prepareStatement("INSERT INTO register_sessions(number,opened_at,opening_usd) VALUES(1,?,?)")){p.setString(1,LocalDateTime.now().withNano(0).toString());p.setDouble(2,opening());p.executeUpdate();}}
         }
     }
-    private double opening(){try{return Double.parseDouble(db.setting("opening_cash"));}catch(Exception e){return 0;}}
+    private double opening(){
+        double amount=Double.parseDouble(db.setting("opening_cash"));
+        if(!Double.isFinite(amount)||amount<0)throw new IllegalArgumentException("Opening cash must be zero or positive.");
+        return amount;
+    }
     private void column(String table,String name,String definition)throws SQLException{
         try(Statement s=c().createStatement();ResultSet r=s.executeQuery("PRAGMA table_info("+table+")")){while(r.next())if(name.equals(r.getString("name")))return;}
         try(Statement s=c().createStatement()){s.executeUpdate("ALTER TABLE "+table+" ADD COLUMN "+name+" "+definition);}
@@ -42,6 +46,13 @@ public final class RegisterStore {
     public int activeId()throws SQLException{try(Statement s=c().createStatement();ResultSet r=s.executeQuery("SELECT number FROM register_sessions WHERE closed_at IS NULL")){if(r.next())return r.getInt(1);}throw new SQLException("No open register.");}
     public Session session(int number){try(PreparedStatement p=c().prepareStatement("SELECT * FROM register_sessions WHERE number=?")){p.setInt(1,number);try(ResultSet r=p.executeQuery()){if(!r.next())throw new IllegalArgumentException("Register "+number+" does not exist.");return new Session(number,r.getString("opened_at"),r.getString("closed_at"),r.getInt("closed_by"),r.getDouble("opening_usd"),r.getDouble("opening_lbp"),r.getDouble("sales"),r.getDouble("cash_usd"),r.getDouble("cash_lbp"),r.getDouble("card"),r.getDouble("refunds"),r.getDouble("stock_in"),r.getDouble("stock_out"),r.getInt("line_voids"));}}catch(SQLException e){throw new IllegalStateException(e);}}
     public Session active(){try{return session(activeId());}catch(SQLException e){throw new IllegalStateException(e);}}
+    public List<Integer> closedRegisters(){
+        List<Integer> numbers=new ArrayList<>();
+        try(Statement s=c().createStatement();ResultSet r=s.executeQuery("SELECT number FROM register_sessions WHERE closed_at IS NOT NULL ORDER BY number DESC")){
+            while(r.next())numbers.add(r.getInt(1));
+        }catch(SQLException e){throw new IllegalStateException("Could not load previous registers.",e);}
+        return numbers;
+    }
     public void lineVoid(Models.User user,Models.Product product,String action){try(PreparedStatement p=c().prepareStatement("INSERT INTO ticket_line_voids(register_id,user_id,created_at,product_id,action) VALUES(?,?,?,?,?)")){p.setInt(1,activeId());p.setInt(2,user.id());p.setString(3,LocalDateTime.now().withNano(0).toString());p.setInt(4,product.id());p.setString(5,action);p.executeUpdate();}catch(SQLException e){throw new IllegalStateException(e);}}
     public Summary summary(int register){
         try{
@@ -50,6 +61,8 @@ public final class RegisterStore {
             int sales=(int)scalar("SELECT COUNT(*) FROM orders WHERE register_id=?",register);
             int voids=(int)scalar("SELECT COUNT(*) FROM ticket_line_voids WHERE register_id=?",register);
             double refunds=scalar("SELECT COALESCE(SUM(amount),0) FROM refunds WHERE register_id=?",register);
+            double cashOut=scalar("SELECT COALESCE(SUM(cash),0) FROM order_reversals WHERE register_id=?",register)
+                +scalar("SELECT COALESCE(SUM(amount),0) FROM refunds WHERE register_id=? AND NOT EXISTS(SELECT 1 FROM order_reversals x WHERE x.order_id=refunds.order_id)",register);
             double card=scalar("SELECT COALESCE(SUM(CAST(base_amount AS REAL)),0) FROM sale_payments p JOIN orders o ON o.id=p.order_id WHERE o.register_id=? AND p.method='CARD'",register);
             double cash=scalar("SELECT COALESCE(SUM(CAST(base_amount AS REAL)),0) FROM sale_payments p JOIN orders o ON o.id=p.order_id WHERE o.register_id=? AND p.method='CASH'",register);
             cash+=scalar("SELECT COALESCE(SUM(payment_amount),0) FROM orders o WHERE o.register_id=? AND NOT EXISTS(SELECT 1 FROM sale_payments p WHERE p.order_id=o.id) AND COALESCE(o.payment_method,'CASH')='CASH'",register);
@@ -63,7 +76,7 @@ public final class RegisterStore {
             salePaymentCount+=(int)scalar("SELECT COUNT(*) FROM orders o WHERE o.register_id=? AND NOT EXISTS(SELECT 1 FROM sale_payments p WHERE p.order_id=o.id)",register);
             int in=salePaymentCount+(int)scalar("SELECT COUNT(*) FROM inventory_payments p JOIN inventory_settlements s ON s.ticket_id=p.ticket_id WHERE s.cash_register_id=? AND s.direction='IN'",register);
             int out=(int)scalar("SELECT COUNT(*) FROM refunds WHERE register_id=?",register)+(int)scalar("SELECT COUNT(*) FROM inventory_payments p JOIN inventory_settlements s ON s.ticket_id=p.ticket_id WHERE s.cash_register_id=? AND s.direction='OUT'",register);
-            return new Summary(in,out,sales,total,session.openingUsd()+cash-change-refunds+stockCashIn-stockCashOut,session.openingLbp(),voids,cash-change,card,refunds,stockIn,stockOut);
+            return new Summary(in,out,sales,total,session.openingUsd()+cash-change-cashOut+stockCashIn-stockCashOut,session.openingLbp(),voids,cash-change,card,refunds,stockIn,stockOut);
         }catch(SQLException e){throw new IllegalStateException(e);}
     }
     private Summary closedSummary(Session s){try(PreparedStatement p=c().prepareStatement("SELECT transactions_in,transactions_out,sales_count,cash_sales FROM register_sessions WHERE number=?")){p.setInt(1,s.number());try(ResultSet r=p.executeQuery()){r.next();return new Summary(r.getInt(1),r.getInt(2),r.getInt(3),s.sales(),s.cashUsd(),s.cashLbp(),s.voids(),r.getDouble(4),s.card(),s.refunds(),s.stockIn(),s.stockOut());}}catch(SQLException e){throw new IllegalStateException(e);}}

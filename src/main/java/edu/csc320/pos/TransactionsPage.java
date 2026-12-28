@@ -18,19 +18,14 @@ public final class TransactionsPage {
     private final FlowPane cards=new FlowPane(12,12);
     private final Label notice=new Label(),dates=new Label();
     private final TextField search=new TextField();
-    private final ComboBox<Choice> customers=new ComboBox<>();
     private ReportDateFilter.Period period=ReportDateFilter.preset("Today",LocalDate.now());
     public TransactionsPage(AppState app){this.app=app;store=new TransactionsStore(app.db().connection());}
     public Parent view(){
         Label description=muted("All orders, including walk-ins. Figures include completed orders only. Net and gross are after discounts. Tax is not recorded by this POS; net, gross and total charged are equal.");
         search.setPromptText("Name, phone or ticket #");search.setPrefWidth(250);
-        ReportDateFilter date=new ReportDateFilter("Today",period,f->{period=f.period();refresh();},new String[]{"Today","Yesterday","This Month","This Year","Custom Range"});
+        ReportDateFilter date=new ReportDateFilter("Today",period,f->{period=f.period();refresh();},new String[]{"Today","Yesterday","This Month","This Year","Custom Date Range"});
         date.getStyleClass().add("transactions-date");
-        customers.getItems().addAll(new Choice(-1,"All customers"),new Choice(0,"Walk-in"));
-        try{customers.getItems().addAll(store.customers());}
-        catch(Exception ex){ScreenUtil.error("Could not load report filters: "+ex.getMessage());}
-        customers.getSelectionModel().selectFirst();
-        FlowPane filters=new FlowPane(10,10,search,date,customers);
+        FlowPane filters=new FlowPane(10,10,search,date);
         ScrollPane tableScroll=new ScrollPane(table);
         tableScroll.setFitToWidth(true);tableScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.ALWAYS);
         tableScroll.setMinWidth(0);tableScroll.setPrefViewportHeight(480);
@@ -42,14 +37,13 @@ public final class TransactionsPage {
         cards.prefWrapLengthProperty().bind(body.widthProperty().subtract(36));
         ScrollPane scroll=new ScrollPane(body);scroll.setFitToWidth(true);scroll.getStyleClass().add("history-scroll");
         search.textProperty().addListener((o,a,b)->refresh());
-        customers.setOnAction(e->refresh());
         refresh();return scroll;
     }
     private Integer selectedPerson(ComboBox<Choice> box){return box.getValue()==null||box.getValue().id()==-1?null:box.getValue().id();}
     private void refresh(){
         dates.setText(period.label());
         try{
-            var rows=store.rows(new Filter(period,search.getText().trim(),selectedPerson(customers),null,null,null,null));
+            var rows=store.rows(new Filter(period,search.getText().trim(),null,null,null,null,null));
             renderRows(rows);
             Summary summary=TransactionsStore.summarize(rows);
             notice.setText(summary.active()>0?summary.active()+" active orders listed below are excluded from these figures.":"Completed orders only; refunded and voided orders are excluded from these figures.");
