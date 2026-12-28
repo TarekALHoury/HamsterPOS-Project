@@ -472,5 +472,10 @@
 .dashboard-color-0 { -fx-stroke: #9229ef; }
 .dashboard-color-1 { -fx-stroke: #b37ae9; }
 .dashboard-color-2 { -fx-stroke: #d5b8f5; }
-.dashboard-color-3 { -fx-stroke: #d44c6b; }
+.dashboard-color-3 { -fx-stroke: #7c3aed; }
+.dashboard-donut-number { -fx-font-size: 20; -fx-font-weight: bold; }
+.dashboard-percent { -fx-font-weight: bold; }
+.report-date-filter { -fx-background-color: #9229ef; -fx-background-radius: 12; -fx-padding: 10 16; }
+.report-date-filter > .label { -fx-text-fill: white; }
+.report-date-filter > .arrow-button > .arrow { -fx-background-color: white; }
 .dashboard-color-4 { -fx-stroke: #64259e; }

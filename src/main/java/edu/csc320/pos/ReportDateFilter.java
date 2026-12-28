@@ -1,0 +1,72 @@
+package edu.csc320.pos;
+
+import java.time.*;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
+import java.util.function.Consumer;
+import javafx.geometry.Insets;
+import javafx.scene.control.*;
+import javafx.scene.layout.VBox;
+
+/** Shared inclusive date selection for report pages. Weeks start on Monday. */
+public final class ReportDateFilter extends MenuButton {
+    public record Period(LocalDate start, LocalDate end) {
+        public Period {
+            if(start==null||end==null||end.isBefore(start))
+                throw new IllegalArgumentException("Choose an end date on or after the start date.");
+        }
+        public boolean contains(LocalDate date){return !date.isBefore(start)&&!date.isAfter(end);}
+        public String label(){
+            var format=DateTimeFormatter.ofPattern("MMM d, yyyy");
+            return start.equals(end)?start.format(format):start.format(format)+" – "+end.format(format);
+        }
+        public String sql(String expression){
+            return "substr("+expression+",1,10) BETWEEN '"+start+"' AND '"+end+"'";
+        }
+    }
+    private Period period;
+    public ReportDateFilter(String selection,Period period,Consumer<ReportDateFilter> changed){
+        super(selection);this.period=period;
+        getStyleClass().add("report-date-filter");
+        for(String name:new String[]{"Today","Yesterday","This Week","Last Week","This Month","Last Month","Custom Date Range"}){
+            MenuItem item=new MenuItem(name);
+            item.setOnAction(event->{
+                Period next=name.equals("Custom Date Range")?custom():preset(name,LocalDate.now());
+                if(next!=null){this.period=next;setText(name);changed.accept(this);}
+            });
+            getItems().add(item);
+        }
+    }
+    public Period period(){return period;}
+    public static Period preset(String name,LocalDate today){
+        LocalDate monday=today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        LocalDate month=today.withDayOfMonth(1);
+        return switch(name){
+            case "Today"->new Period(today,today);
+            case "Yesterday"->new Period(today.minusDays(1),today.minusDays(1));
+            case "This Week"->new Period(monday,monday.plusDays(6));
+            case "Last Week"->new Period(monday.minusWeeks(1),monday.minusDays(1));
+            case "This Month"->new Period(month,month.plusMonths(1).minusDays(1));
+            case "Last Month"->new Period(month.minusMonths(1),month.minusDays(1));
+            default->throw new IllegalArgumentException("Unknown date preset: "+name);
+        };
+    }
+    private Period custom(){
+        Dialog<Period> dialog=new Dialog<>();dialog.setTitle("Custom Date Range");
+        dialog.initOwner(getScene().getWindow());
+        dialog.getDialogPane().getStylesheets().setAll(getScene().getStylesheets());
+        DatePicker start=new DatePicker(period.start()),end=new DatePicker(period.end());
+        start.setEditable(false);end.setEditable(false);
+        Label error=new Label();error.setWrapText(true);
+        VBox content=new VBox(10,new Label("Start Date"),start,new Label("End Date"),end,error);
+        content.setPadding(new Insets(16));dialog.getDialogPane().setContent(content);
+        ButtonType apply=new ButtonType("Apply",ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(apply,ButtonType.CANCEL);
+        dialog.getDialogPane().lookupButton(apply).addEventFilter(javafx.event.ActionEvent.ACTION,event->{
+            try{new Period(start.getValue(),end.getValue());}
+            catch(IllegalArgumentException ex){error.setText(ex.getMessage());event.consume();}
+        });
+        dialog.setResultConverter(button->button==apply?new Period(start.getValue(),end.getValue()):null);
+        return dialog.showAndWait().orElse(null);
+    }
+}
