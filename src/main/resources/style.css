@@ -552,3 +552,5 @@
 .profit-card .profit-gain { -fx-text-fill: #2e9b47; }
 .profit-card .profit-loss { -fx-text-fill: #d12a2a; }
 .profit-note { -fx-font-size: 11px; -fx-text-fill: #77717f; }
+#profit-table .table-cell.profit-gain { -fx-text-fill: #2e9b47; }
+#profit-table .table-cell.profit-loss { -fx-text-fill: #d12a2a; }

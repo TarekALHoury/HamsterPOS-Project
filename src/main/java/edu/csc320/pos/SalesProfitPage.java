@@ -49,8 +49,22 @@ public final class SalesProfitPage {
         column("COGS",75,SalesProfitStore.Row::cogs,this::money);
         column("Expected profit",128,SalesProfitStore.Row::expectedProfit,this::money);
         column("Actual profit",100,SalesProfitStore.Row::actualProfit,this::money);
-        column("Margin",68,SalesProfitStore.Row::margin,SalesProfitPage::percent);
+        marginColumn();
         column("Units",64,SalesProfitStore.Row::units,String::valueOf);
+    }
+    private void marginColumn(){
+        TableColumn<SalesProfitStore.Row,SalesProfitStore.Row> column=new TableColumn<>("Margin");column.setPrefWidth(68);
+        column.setCellValueFactory(v->new ReadOnlyObjectWrapper<>(v.getValue()));
+        column.setComparator(java.util.Comparator.comparingDouble(SalesProfitStore.Row::margin));
+        column.setCellFactory(c->new TableCell<>(){
+            @Override protected void updateItem(SalesProfitStore.Row row,boolean empty){
+                super.updateItem(row,empty);getStyleClass().removeAll("profit-gain","profit-loss");
+                if(empty||row==null){setText(null);return;}
+                // Judged on profit, so a loss with no sales (shown as 0%) is still red.
+                setText(percent(row.margin()));getStyleClass().add(row.actualProfit()<0?"profit-loss":"profit-gain");
+            }
+        });
+        table.getColumns().add(column);
     }
     private <T> void column(String title,double width,Function<SalesProfitStore.Row,T> value,Function<T,String> format){
         TableColumn<SalesProfitStore.Row,T> column=new TableColumn<>(title);column.setPrefWidth(width);
