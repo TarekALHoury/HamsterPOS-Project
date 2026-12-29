@@ -8,7 +8,6 @@ import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.*;
-import javafx.scene.shape.Circle;
 import java.util.*;
 
 /** Editable stock table: titles stay put, edited rows offer Save and Cancel. */
@@ -28,10 +27,7 @@ public final class CurrentStockPage {
     public Parent view(){
         search.setId("stock-search");search.setPromptText("Search items…");search.setPrefWidth(280);
         search.textProperty().addListener((o,a,b)->filter());
-        ToggleButton oversellAll=new ToggleButton();oversellAll.setId("oversell-all");oversellAll.getStyleClass().add("switch");oversellAll.setAccessibleText("Oversell all");
-        Circle knob=new Circle(8);knob.getStyleClass().add("switch-knob");StackPane track=new StackPane(knob);track.getStyleClass().add("switch-track");oversellAll.setGraphic(track);
-        oversellAll.selectedProperty().addListener((o,a,on)->StackPane.setAlignment(knob,on?Pos.CENTER_RIGHT:Pos.CENTER_LEFT));
-        StackPane.setAlignment(knob,Pos.CENTER_LEFT);
+        ToggleButton oversellAll=ScreenUtil.toggle("Oversell all");oversellAll.setId("oversell-all");
         oversellAll.setSelected("true".equals(app.db().setting("oversell_all")));
         oversellAll.setOnAction(e->app.db().saveSetting("oversell_all",String.valueOf(oversellAll.isSelected())));
         Label oversellLabel=new Label("Oversell all");oversellLabel.setTooltip(new Tooltip("When on, items set to Default can be sold with no stock. Items set to Block never can."));

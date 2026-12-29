@@ -64,8 +64,17 @@ public final class MaintenancePage {
     }
 
     private void settings(){
-        ScrollPane scroll=new ScrollPane(new SettingsPage(app).view());scroll.setFitToWidth(true);scroll.getStyleClass().add("history-scroll");
+        var settings=new SettingsPage(app);
+        ScrollPane scroll=new ScrollPane(settings.view());scroll.setFitToWidth(true);scroll.getStyleClass().add("history-scroll");
         screen("Business settings",scroll);
+        backAsks(settings::dirty,"You changed settings without saving them.");
+    }
+    void openSettings(){settings();}
+    /** Makes Back confirm before unsaved work is thrown away. */
+    private void backAsks(java.util.function.BooleanSupplier unsaved,String message){
+        // The new screen has not been laid out yet, so reach the button through the node tree.
+        Button back=(Button)((HBox)((VBox)host.getChildren().getFirst()).getChildren().getFirst()).getChildren().getFirst();
+        back.setOnAction(e->{if(!unsaved.getAsBoolean())menu();else ScreenUtil.confirmInApp("Discard changes?",message,"Discard",this::menu);});
     }
 
     private void users(){
@@ -114,9 +123,7 @@ public final class MaintenancePage {
     private void floorPlan(){
         var plan=new FloorPlanPage(app,this);
         screen("Floors & tables",plan.view());
-        // The new screen has not been laid out yet, so reach the button through the node tree.
-        Button back=(Button)((HBox)((VBox)host.getChildren().getFirst()).getChildren().getFirst()).getChildren().getFirst();
-        back.setOnAction(e->{if(!plan.dirty())menu();else ScreenUtil.confirmInApp("Discard layout changes?","You moved tables without saving the layout.","Discard",this::menu);});
+        backAsks(plan::dirty,"You moved tables without saving the layout.");
     }
 
     private void reasons(){

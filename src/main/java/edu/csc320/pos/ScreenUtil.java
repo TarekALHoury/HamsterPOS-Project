@@ -43,6 +43,15 @@ public final class ScreenUtil {
     }
     public static VBox card(Node... nodes){VBox box=new VBox(12,nodes);box.setPadding(new Insets(18));box.getStyleClass().add("card");return box;}
     public static Label heading(String value){Label l=new Label(value);l.getStyleClass().add("section-title");return l;}
+    /** An on/off switch. */
+    public static ToggleButton toggle(String accessibleText){
+        ToggleButton toggle=new ToggleButton();toggle.getStyleClass().add("switch");toggle.setAccessibleText(accessibleText);
+        javafx.scene.shape.Circle knob=new javafx.scene.shape.Circle(8);knob.getStyleClass().add("switch-knob");
+        StackPane track=new StackPane(knob);track.getStyleClass().add("switch-track");toggle.setGraphic(track);
+        StackPane.setAlignment(knob,Pos.CENTER_LEFT);
+        toggle.selectedProperty().addListener((o,a,on)->StackPane.setAlignment(knob,on?Pos.CENTER_RIGHT:Pos.CENTER_LEFT));
+        return toggle;
+    }
     public static Button primary(String text){Button b=new Button(text);b.getStyleClass().add("primary-button");addSubtleHover(b);return b;}
     /** JavaFX does not clip TableView's VirtualFlow to CSS background radii. */
     public static void clipTables(Parent root){
