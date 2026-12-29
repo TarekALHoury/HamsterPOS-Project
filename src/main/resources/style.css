@@ -569,3 +569,4 @@
 .settings-card { -fx-background-color: white; -fx-background-radius: 14; -fx-border-color: #e2dce9; -fx-border-radius: 14; -fx-padding: 14 16; }
 .settings-badge { -fx-background-color: #f1e8fb; -fx-background-radius: 10; -fx-min-width: 40; -fx-min-height: 40; -fx-max-width: 40; -fx-max-height: 40; }
 .settings-example { -fx-background-color: #f4eefb; -fx-background-radius: 8; -fx-padding: 9 12; -fx-text-fill: #6a1b9a; -fx-max-width: 1000; }
+.held-row { -fx-background-color: white; -fx-background-radius: 10; -fx-border-color: #e2dce9; -fx-border-radius: 10; -fx-padding: 10 14; }

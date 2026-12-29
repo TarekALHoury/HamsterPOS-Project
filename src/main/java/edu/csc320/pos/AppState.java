@@ -51,12 +51,25 @@ public class AppState {
         if (currentOrderId != null) {cart.addAll(database.loadCart(currentOrderId));OrderState state=database.loadOrderState(currentOrderId);orderDiscount=state.orderDiscount();customer=state.customer();}
     }
     public void setOrderId(Integer id) { currentOrderId = id; }
-    /** Saves a table order as soon as it contains an item so its table shows as occupied. */
+    /** Saves a table order as soon as it contains an item so its table shows as occupied.
+     *  A fast sale is saved only once it has been held. */
     public void persistCurrentTableOrder() {
-        if (currentTable == null) return;
+        if (currentTable == null && currentOrderId == null) return;
         if (cart.isEmpty() && currentOrderId != null) {
-            database.cancelOpenOrder(currentOrderId, currentTable.id()); currentOrderId = null;
+            database.cancelOpenOrder(currentOrderId, currentTable == null ? 0 : currentTable.id()); currentOrderId = null;
         } else if (!cart.isEmpty()) currentOrderId = database.saveOpenOrder(currentUser,currentTable,cart,currentOrderId,orderDiscount,customer==null?null:customer.id());
+    }
+    /** Puts the fast sale on hold and starts an empty one. */
+    public void holdSale() {
+        if (currentTable != null || cart.isEmpty()) throw new IllegalStateException("There is no fast sale to hold.");
+        database.saveOpenOrder(currentUser,null,cart,currentOrderId,orderDiscount(),customer==null?null:customer.id());
+        startOrder(null);
+    }
+    /** Brings a held sale back; anything already on screen is held first so it is not lost. */
+    public void retrieveSale(int orderId) {
+        if (!cart.isEmpty()) holdSale(); else startOrder(null);
+        currentOrderId = orderId; cart.addAll(database.loadCart(orderId));
+        OrderState state = database.loadOrderState(orderId); orderDiscount = state.orderDiscount(); customer = state.customer();
     }
     public double subtotal() { return cart.stream().mapToDouble(CartItem::subtotal).sum(); }
     public double itemDiscounts(){return cart.stream().mapToDouble(CartItem::discount).sum();}

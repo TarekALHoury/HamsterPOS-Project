@@ -13,9 +13,47 @@ public class SalesPage {
         search.setPromptText("Search items or scan barcode...");search.getStyleClass().add("sales-search");search.textProperty().addListener((o,a,b)->loadProducts());
         categoryBar.getChildren().add(categoryButton("ALL ITEMS",0));for(Category c:app.db().categories(true))categoryBar.getChildren().add(categoryButton(c.name().toUpperCase(),c.id()));categoryBar.setAlignment(Pos.CENTER);categoryBar.getChildren().forEach(n->HBox.setHgrow(n,Priority.ALWAYS));
         products.setPrefColumns(6);products.setPrefTileWidth(152);products.setPrefTileHeight(168);products.setPadding(new Insets(2));ScrollPane productScroll=new ScrollPane(products);productScroll.setFitToWidth(true);productScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        Button send=ScreenUtil.primary("SEND");send.setGraphic(footerIcon("M3 12 L12 3 H20 V11 L11 20 Z M16 7 L16.01 7",true));send.setOnAction(e->saveOrder(false));Button floorButton=new Button("Floor",footerIcon("M3 3 H10 V10 H3 Z M14 3 H21 V10 H14 Z M3 14 H10 V21 H3 Z M14 14 H21 V21 H14 Z",false));ScreenUtil.addSubtleHover(floorButton);floorButton.setOnAction(e->saveOrder(true));HBox bottom=new HBox(0,send,floorButton);for(var n:bottom.getChildren()){HBox.setHgrow(n,Priority.ALWAYS);((Button)n).setMaxWidth(Double.MAX_VALUE);((Button)n).setPrefWidth(1);((Button)n).setGraphicTextGap(10);}bottom.getStyleClass().add("sales-bottom-bar");
+        Button send=ScreenUtil.primary("SEND");send.setGraphic(footerIcon("M3 12 L12 3 H20 V11 L11 20 Z M16 7 L16.01 7",true));send.setOnAction(e->saveOrder(false));Button floorButton=new Button("Floor",footerIcon("M3 3 H10 V10 H3 Z M14 3 H21 V10 H14 Z M3 14 H10 V21 H3 Z M14 14 H21 V21 H14 Z",false));ScreenUtil.addSubtleHover(floorButton);floorButton.setOnAction(e->saveOrder(true));HBox bottom=app.table()==null?new HBox(0,holdButton(),retrieveButton(),backButton()):new HBox(0,send,floorButton);for(var n:bottom.getChildren()){HBox.setHgrow(n,Priority.ALWAYS);((Button)n).setMaxWidth(Double.MAX_VALUE);((Button)n).setPrefWidth(1);((Button)n).setGraphicTextGap(10);}bottom.getStyleClass().add("sales-bottom-bar");
         catalogProducts=new VBox(9,categoryBar,productScroll);VBox.setVgrow(productScroll,Priority.ALWAYS);productArea.setCenter(catalogProducts);VBox catalog=new VBox(9,productArea,bottom);catalog.setPadding(new Insets(10));VBox.setVgrow(productArea,Priority.ALWAYS);
         BorderPane content=new BorderPane();content.getStyleClass().add("app-root");VBox cart=buildCart();cart.prefWidthProperty().bind(content.widthProperty().multiply(.28));content.setLeft(cart);content.setCenter(catalog);HBox header=salesHeader();header.getStyleClass().add("sales-full-header");content.setTop(header);loadProducts();refreshReceipt();return content;
+    }
+    private final Button retrieve=new Button();
+    private Button footerButton(String text,String path,Runnable action){Button button=new Button(text,footerIcon(path,false));ScreenUtil.addSubtleHover(button);button.setOnAction(e->action.run());return button;}
+    private Button holdButton(){Button button=footerButton("Hold","M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M10 9 V15 M14 9 V15",this::hold);button.setId("sale-hold");return button;}
+    private Button retrieveButton(){retrieve.setGraphic(footerIcon("M3 6 H21 V18 H3 Z",false));ScreenUtil.addSubtleHover(retrieve);retrieve.setOnAction(e->showHeld());retrieve.setId("sale-retrieve");refreshRetrieve();return retrieve;}
+    private Button backButton(){Button button=footerButton("Back","M20 12 H5 M11 6 L5 12 L11 18",this::leaveFastSale);button.setId("sale-back");return button;}
+    private List<Database.HeldSale> held(){return app.db().heldSales().stream().filter(h->app.orderId()==null||h.id()!=app.orderId()).toList();}
+    private void refreshRetrieve(){int count=held().size();retrieve.setText(count==0?"Retrieve":"Retrieve ("+count+")");retrieve.setDisable(count==0);}
+    private boolean hold(){
+        if(app.cart().isEmpty()){ScreenUtil.error("Cart is empty","Add at least one product first.");return false;}
+        try{app.holdSale();selectedItem=null;productArea.setCenter(catalogProducts);refreshReceipt();return true;}
+        catch(Exception ex){ScreenUtil.error("Could not hold sale",ex.getMessage());return false;}
+    }
+    private void leaveFastSale(){
+        if(app.cart().isEmpty()){app.showTables();return;}
+        // A retrieved sale is already held, so it only needs saving.
+        if(app.orderId()!=null){if(hold())app.showTables();return;}
+        ScreenUtil.confirmInApp("Hold this sale?","It has not been paid. Hold it so you can retrieve it later.","Hold",()->{if(hold())app.showTables();});
+    }
+    private void showHeld(){
+        VBox list=new VBox(8);
+        for(var sale:held()){
+            String when=sale.heldAt().replace('T',' ');
+            Label name=new Label("Sale #"+sale.id()+" · "+(when.length()>16?when.substring(0,16):when));name.getStyleClass().add("form-label");
+            Label detail=new Label(sale.items()+(sale.items()==1?" item":" items")+(sale.customer().isBlank()?"":" · "+sale.customer())+" · "+money(sale.total()));
+            Region gap=new Region();HBox.setHgrow(gap,Priority.ALWAYS);
+            Button back=ScreenUtil.primary("Retrieve");back.getStyleClass().add("held-retrieve");
+            back.setOnAction(e->{try{app.retrieveSale(sale.id());selectedItem=null;productArea.setCenter(catalogProducts);refreshReceipt();}catch(Exception ex){ScreenUtil.error("Could not retrieve sale",ex.getMessage());}});
+            SVGPath bin=new SVGPath();bin.setContent("M3 5 H19 M7 5 V2 H15 V5 M5 5 L6 20 H16 L17 5 M9 8 V17 M13 8 V17");bin.getStyleClass().add("trash-icon");
+            Button delete=new Button(null,bin);delete.getStyleClass().add("product-delete");delete.setAccessibleText("Delete held sale");
+            delete.setOnAction(e->ScreenUtil.confirmInApp("Delete held sale?","Sale #"+sale.id()+" will be discarded.","Delete",()->{app.db().cancelOpenOrder(sale.id(),0);refreshRetrieve();if(held().isEmpty())productArea.setCenter(catalogProducts);else showHeld();}));
+            HBox row=new HBox(10,new VBox(3,name,detail),gap,back,delete);row.setAlignment(Pos.CENTER_LEFT);row.getStyleClass().add("held-row");list.getChildren().add(row);
+        }
+        Region gap=new Region();HBox.setHgrow(gap,Priority.ALWAYS);
+        Button close=new Button("Close");close.setOnAction(e->productArea.setCenter(catalogProducts));
+        HBox top=new HBox(10,ScreenUtil.heading("Held sales"),gap,close);top.setAlignment(Pos.CENTER_LEFT);
+        ScrollPane scroll=new ScrollPane(list);scroll.setFitToWidth(true);scroll.getStyleClass().add("history-scroll");
+        VBox panel=new VBox(10,top,scroll);VBox.setVgrow(scroll,Priority.ALWAYS);productArea.setCenter(panel);
     }
     private Node footerIcon(String path,boolean light){SVGPath icon=new SVGPath();icon.setContent(path);icon.setFill(javafx.scene.paint.Color.TRANSPARENT);icon.setStroke(light?javafx.scene.paint.Color.WHITE:javafx.scene.paint.Color.web("#202024"));icon.setStrokeWidth(2);icon.setStrokeLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);StackPane frame=new StackPane(icon);frame.setMinSize(24,24);frame.setPrefSize(24,24);frame.setMaxSize(24,24);return frame;}
     private HBox salesHeader(){search.setMaxWidth(580);search.setPrefWidth(480);return ScreenUtil.header(app,"Sales",search);}
@@ -34,7 +72,7 @@ public class SalesPage {
     private StackPane productVisual(Product p){StackPane holder=new StackPane();holder.getStyleClass().add("product-visual");Image loaded=null;ProductDetails details=app.db().productDetails(p.id());if(details!=null&&details.imagePath()!=null&&!details.imagePath().isBlank()){java.io.File file=new java.io.File(details.imagePath());if(file.isFile())try{loaded=new Image(file.toURI().toString(),220,140,true,true);}catch(Exception ignored){}}if(loaded==null){String path=imagePath(p);var url=SalesPage.class.getResource(path);if(url!=null)loaded=new Image(url.toExternalForm(),220,140,true,true);}if(loaded!=null){ImageView image=new ImageView(loaded);image.setFitWidth(138);image.setFitHeight(91);image.setPreserveRatio(true);image.setSmooth(true);holder.getChildren().add(image);}else{Label fallback=new Label("🍽");fallback.getStyleClass().add("image-fallback");holder.getChildren().add(fallback);}return holder;}
     private String imagePath(Product p){String category=app.db().categories(false).stream().filter(c->c.id()==p.categoryId()).map(Category::name).findFirst().orElse("Burgers").toLowerCase();String file=category.contains("pizza")?"pizza":category.contains("salad")?"salad":category.contains("drink")?"drink":category.contains("dessert")?"dessert":"burger";return "/images/products/"+file+".png";}
     private void chooseProduct(Product p){List<AddOn> options=app.db().addOnsForProduct(p.id());if(options.isEmpty()){CartItem item=new CartItem(p,1,List.of());app.cart().add(item);try{app.db().validateStock(app.cart());}catch(Exception ex){app.cart().remove(item);ScreenUtil.error("Cannot update cart",ex.getMessage());return;}selectedItem=item;app.persistCurrentTableOrder();refreshReceipt();}else productArea.setCenter(new ProductOptionsPage(app,p,options).view(()->productArea.setCenter(catalogProducts),()->{productArea.setCenter(catalogProducts);refreshReceipt();}));}
-    private void refreshReceipt(){cartLines.getChildren().clear();if(selectedItem!=null&&!app.cart().contains(selectedItem))selectedItem=null;if(selectedItem==null&&!app.cart().isEmpty())selectedItem=app.cart().get(app.cart().size()-1);for(CartItem item:new ArrayList<>(app.cart()))cartLines.getChildren().add(receiptRow(item));customerName.setText(app.customer()==null?"":"Customer: "+app.customer().name());customerName.setManaged(!customerName.getText().isEmpty());customerName.setVisible(customerName.isManaged());refreshCurrencyTotals();}
+    private void refreshReceipt(){cartLines.getChildren().clear();if(selectedItem!=null&&!app.cart().contains(selectedItem))selectedItem=null;if(selectedItem==null&&!app.cart().isEmpty())selectedItem=app.cart().get(app.cart().size()-1);for(CartItem item:new ArrayList<>(app.cart()))cartLines.getChildren().add(receiptRow(item));customerName.setText(app.customer()==null?"":"Customer: "+app.customer().name());customerName.setManaged(!customerName.getText().isEmpty());customerName.setVisible(customerName.isManaged());refreshCurrencyTotals();if(app.table()==null)refreshRetrieve();}
     private VBox receiptRow(CartItem item){
         Label qty=new Label(String.valueOf(item.quantity())),name=new Label(item.product().name()),price=new Label(app.primaryMoney(item.total()));qty.getStyleClass().add("receipt-qty");name.getStyleClass().add("cart-product-name");price.getStyleClass().add("receipt-price");Region gap=new Region();HBox.setHgrow(gap,Priority.ALWAYS);HBox line=new HBox(9,qty,name,gap,price);line.setAlignment(Pos.CENTER_LEFT);
         VBox options=new VBox(1);for(AddOn option:item.options()){Label detail=new Label("+ "+option.name()+(option.price()>0?"  "+app.primaryMoney(option.price()):""));detail.getStyleClass().add("cart-option");options.getChildren().add(detail);}if(item.discount()>0){Label discount=new Label("Item discount  −"+app.primaryMoney(item.discount()));discount.getStyleClass().add("receipt-discount");options.getChildren().add(discount);}
