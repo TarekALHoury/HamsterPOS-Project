@@ -16,12 +16,13 @@ public class CloseCashPage {
         var session=store.session(number);var summary=store.summary(number);
         VBox details=ScreenUtil.card(ScreenUtil.heading("Register "+number),new Label("Opening Date: "+session.openedAt().replace('T',' ')));
         details.getChildren().add(new Label("Opening cash: "+app.usd(session.openingUsd())+" · "+app.lbp(session.openingLbp())));
-        try(var p=app.db().connection().prepareStatement("SELECT kind,SUM(cash),SUM(card) FROM order_reversals WHERE register_id=? GROUP BY kind")){
-            p.setInt(1,number);try(var r=p.executeQuery()){while(r.next())details.getChildren().add(new Label(r.getString(1)+" payouts · Cash "+app.usd(r.getDouble(2))+" · Card "+app.usd(r.getDouble(3))));}
-        }catch(Exception ex){ScreenUtil.error("Payout details unavailable",ex.getMessage());}
-        if(session.closedAt()!=null)details.getChildren().add(new Label("Closed: "+session.closedAt().replace('T',' ')+" · Staff #"+session.closedBy()));
         ComboBox<Integer> previous=new ComboBox<>();
         previous.setPromptText("Previous registers");
+        previous.setMinWidth(260);
+        previous.setConverter(new javafx.util.StringConverter<Integer>(){
+            @Override public String toString(Integer register){return register==null?"":registerLabel(register);}
+            @Override public Integer fromString(String text){return null;}
+        });
         try{previous.getItems().setAll(store.closedRegisters());}
         catch(Exception ex){ScreenUtil.error("Register error",ex.getMessage());}
         previous.setOnAction(e->{
@@ -37,6 +38,10 @@ public class CloseCashPage {
         VBox middle=new VBox(10,users,metric("Transactions",summary.transactionsIn()+summary.transactionsOut()),metric("Transactions IN",summary.transactionsIn()),metric("Transactions OUT",summary.transactionsOut()),metric("Sales",summary.sales()),metric("Taxes",money(0)),metric("Total",money(summary.total())),metric("Cash in Hand",app.usd(summary.cashUsd())),metric("Ticket Line Voids",summary.lineVoids()));middle.getStyleClass().add("register-summary");
         VBox right=new VBox(12,section("Sales by category",amountTable("Category",store.categories(number))),section("Sales by product",productTable(store.products(number))));
         HBox columns=new HBox(16,left,middle,right);columns.setPadding(new Insets(20));for(VBox box:List.of(left,middle,right)){HBox.setHgrow(box,Priority.ALWAYS);box.setMaxWidth(Double.MAX_VALUE);box.setMinWidth(box==right?280:230);}ScrollPane scroll=new ScrollPane(columns);scroll.setFitToWidth(true);return ScreenUtil.shell(app,"Close Cash",scroll);
+    }
+    private String registerLabel(int number){
+        var opened=java.time.LocalDateTime.parse(store.session(number).openedAt());
+        return "Register #"+number+" ("+opened.format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy",java.util.Locale.ENGLISH))+")";
     }
     private List<RegisterStore.AmountRow> paymentRows(RegisterStore.Summary s){return List.of(new RegisterStore.AmountRow("Cash",s.cashSales()),new RegisterStore.AmountRow("Card",s.cardSales()),new RegisterStore.AmountRow("Refund",-s.refunds()),new RegisterStore.AmountRow("Stock Payments IN",s.stockIn()),new RegisterStore.AmountRow("Stock Payments OUT",-s.stockOut())).stream().filter(row->Math.abs(row.amount())>0.000001).toList();}
     private HBox metric(String title,Object value){Label a=new Label(title),b=new Label(String.valueOf(value));Region gap=new Region();HBox.setHgrow(gap,Priority.ALWAYS);HBox row=new HBox(12,a,gap,b);row.getStyleClass().add("register-metric");return row;}
