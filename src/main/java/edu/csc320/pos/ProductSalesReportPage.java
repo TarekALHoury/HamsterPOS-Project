@@ -17,7 +17,7 @@ public final class ProductSalesReportPage {
         java.util.function.Consumer<ReportDateFilter.Period> refresh=period->{
             range.setText(period.label());chart.getData().clear();
             XYChart.Series<String,Number> values=new XYChart.Series<>();
-            String sql="SELECT i.product_name || ' (#' || i.product_id || ')',SUM((i.quantity*i.unit_price-i.discount)*CASE WHEN o.subtotal-COALESCE((SELECT SUM(discount) FROM order_items WHERE order_id=o.id),0)>0 THEN o.total/(o.subtotal-COALESCE((SELECT SUM(discount) FROM order_items WHERE order_id=o.id),0)) ELSE 0 END) FROM order_items i JOIN orders o ON o.id=i.order_id WHERE o.status='COMPLETED' AND "+period.sql("o.completed_at")+" GROUP BY i.product_id,i.product_name ORDER BY 2 DESC";
+            String sql="SELECT i.product_name,SUM((i.quantity*i.unit_price-i.discount)*CASE WHEN o.subtotal-COALESCE((SELECT SUM(discount) FROM order_items WHERE order_id=o.id),0)>0 THEN o.total/(o.subtotal-COALESCE((SELECT SUM(discount) FROM order_items WHERE order_id=o.id),0)) ELSE 0 END) FROM order_items i JOIN orders o ON o.id=i.order_id WHERE o.status='COMPLETED' AND "+period.sql("o.completed_at")+" GROUP BY i.product_name ORDER BY 2 DESC";
             try(var s=app.db().connection().createStatement();var r=s.executeQuery(sql)){
                 while(r.next()){double amount=r.getDouble(2);values.getData().add(new XYChart.Data<>(r.getString(1),app.currencySettings().usdEnabled()?amount:amount*app.currencySettings().usdToLbp()));}
                 chart.getData().add(values);chart.setTitle(values.getData().isEmpty()?"No completed sales in this period":"Sales by Product · after discounts");
