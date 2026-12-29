@@ -90,6 +90,8 @@ A fast sale has no table. It can be put on hold (`AppState.holdSale`) and brough
 | `orders`, `order_items` | Every order and its lines |
 | `sale_payments` | How each sale was paid |
 | `order_reversals` | Refunds and voids |
+| `ticket_revisions`, `ticket_revision_lines` | Corrections of paid tickets |
+| `current_order_items` (view) | Each order's lines after any correction. Reports read this |
 | `customers` | Saved customers |
 | `inventory_movements` | Each stock change |
 | `settings` | Business settings |

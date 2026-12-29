@@ -21,6 +21,26 @@ import java.util.*;
 public final class Database implements AutoCloseable {
     public Connection connection;
 
+    /**
+     * The lines of every order as they stand now: the latest correction if the ticket was edited,
+     * otherwise the original lines. Reports read this instead of order_items.
+     */
+    public static final String CURRENT_ITEMS_VIEW =
+            """
+            CREATE VIEW current_order_items AS
+            SELECT order_id,product_id,product_name,quantity,unit_price,options,option_prices,
+                   discount,unit_cost
+            FROM order_items i
+            WHERE NOT EXISTS(SELECT 1 FROM ticket_revisions WHERE order_id=i.order_id)
+            UNION ALL
+            SELECT r.order_id,l.product_id,l.product_name,l.quantity,l.unit_price,l.options,
+                   l.option_prices,l.discount,
+                   COALESCE(l.unit_cost,(SELECT unit_cost FROM order_items o
+                       WHERE o.order_id=r.order_id AND o.product_id=l.product_id LIMIT 1))
+            FROM ticket_revisions r JOIN ticket_revision_lines l ON l.revision_id=r.id
+            WHERE r.id=(SELECT MAX(id) FROM ticket_revisions WHERE order_id=r.order_id)
+            """;
+
     /** The open JDBC connection, used by the data classes to run their SQL. */
     public Connection connection() {
         return connection;
@@ -129,6 +149,10 @@ public final class Database implements AutoCloseable {
             // What each add-on cost when it was sold, in the same order as the names.
             addColumnIfMissing("order_items", "option_prices", "TEXT");
             addColumnIfMissing("ticket_revision_lines", "option_prices", "TEXT");
+            addColumnIfMissing("ticket_revision_lines", "unit_cost", "REAL");
+            // Rebuilt on every start, so it always matches the code.
+            execute("DROP VIEW IF EXISTS current_order_items");
+            execute(CURRENT_ITEMS_VIEW);
             addColumnIfMissing("products", "max_stock", "INTEGER");
             addColumnIfMissing("products", "oversell", "TEXT NOT NULL DEFAULT 'DEFAULT'");
             addColumnIfMissing("dining_tables", "active", "INTEGER NOT NULL DEFAULT 1");

@@ -118,8 +118,8 @@ public class DashboardPage {
             VBox top = panel("Top Selling Products", "Ranked by quantity sold in selected period");
             Map<String, Double> products =
                     rows(
-                            "SELECT i.product_name,SUM(i.quantity) quantity FROM order_items i JOIN"
-                                    + " orders o ON o.id=i.order_id WHERE "
+                            "SELECT i.product_name,SUM(i.quantity) quantity FROM"
+                                + " current_order_items i JOIN orders o ON o.id=i.order_id WHERE "
                                     + paid
                                     + " GROUP BY i.product_id,i.product_name ORDER BY quantity DESC"
                                     + " LIMIT 5");

@@ -435,13 +435,13 @@ public final class RegisterStore {
         try (PreparedStatement p =
                 c().prepareStatement(
                                 "SELECT"
-                                    + " COALESCE(c.name,'Uncategorized'),SUM((i.quantity*i.unit_price-i.discount)*CASE"
-                                    + " WHEN o.subtotal>0 THEN"
-                                    + " (o.total/(o.subtotal-COALESCE((SELECT SUM(discount) FROM"
-                                    + " order_items WHERE order_id=o.id),0))) ELSE 0 END) amount"
-                                    + " FROM order_items i JOIN orders o ON o.id=i.order_id LEFT"
-                                    + " JOIN products p ON p.id=i.product_id LEFT JOIN categories c"
-                                    + " ON c.id=p.category_id WHERE o.register_id=? GROUP BY c.id"
+                                    + " COALESCE(c.name,'Uncategorized'),SUM((i.quantity*i.unit_price-i.discount)*"
+                                    + " COALESCE(o.total/NULLIF((SELECT"
+                                    + " SUM(quantity*unit_price-discount) FROM current_order_items"
+                                    + " WHERE order_id=o.id),0),0)) amount FROM current_order_items"
+                                    + " i JOIN orders o ON o.id=i.order_id LEFT JOIN products p ON"
+                                    + " p.id=i.product_id LEFT JOIN categories c ON"
+                                    + " c.id=p.category_id WHERE o.register_id=? GROUP BY c.id"
                                     + " ORDER BY amount DESC")) {
             p.setInt(1, register);
             try (ResultSet r = p.executeQuery()) {
@@ -459,13 +459,12 @@ public final class RegisterStore {
         try (PreparedStatement p =
                 c().prepareStatement(
                                 "SELECT"
-                                    + " i.product_id,i.product_name,SUM(i.quantity),SUM((i.quantity*i.unit_price-i.discount)*CASE"
-                                    + " WHEN o.subtotal>0 THEN"
-                                    + " (o.total/(o.subtotal-COALESCE((SELECT SUM(discount) FROM"
-                                    + " order_items WHERE order_id=o.id),0))) ELSE 0 END) amount"
-                                    + " FROM order_items i JOIN orders o ON o.id=i.order_id WHERE"
-                                    + " o.register_id=? GROUP BY i.product_id ORDER BY amount"
-                                    + " DESC")) {
+                                    + " i.product_id,i.product_name,SUM(i.quantity),SUM((i.quantity*i.unit_price-i.discount)*"
+                                    + " COALESCE(o.total/NULLIF((SELECT"
+                                    + " SUM(quantity*unit_price-discount) FROM current_order_items"
+                                    + " WHERE order_id=o.id),0),0)) amount FROM current_order_items"
+                                    + " i JOIN orders o ON o.id=i.order_id WHERE o.register_id=?"
+                                    + " GROUP BY i.product_id ORDER BY amount DESC")) {
             p.setInt(1, register);
             try (ResultSet r = p.executeQuery()) {
                 while (r.next())

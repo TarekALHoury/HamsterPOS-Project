@@ -47,23 +47,14 @@ public final class TransactionsStore {
     /** The lines of a ticket, using its latest correction. */
     public List<Item> items(int ticket) throws SQLException {
         List<Item> result = new ArrayList<>();
-        // Match the receipt's latest correction, when one exists.
         String sql =
                 """
                 SELECT CAST(product_id AS TEXT),product_name,quantity,
                        MAX(0,quantity*unit_price-COALESCE(discount,0)),options,option_prices
-                FROM ticket_revision_lines
-                WHERE revision_id=(SELECT MAX(id) FROM ticket_revisions WHERE order_id=?)
-                UNION ALL
-                SELECT CAST(product_id AS TEXT),product_name,quantity,
-                       MAX(0,quantity*unit_price-COALESCE(discount,0)),options,option_prices
-                FROM order_items WHERE order_id=?
-                AND NOT EXISTS(SELECT 1 FROM ticket_revisions WHERE order_id=?)
+                FROM current_order_items WHERE order_id=?
                 """;
         try (var s = db.prepareStatement(sql)) {
             s.setInt(1, ticket);
-            s.setInt(2, ticket);
-            s.setInt(3, ticket);
             try (var r = s.executeQuery()) {
                 while (r.next())
                     result.add(
@@ -116,8 +107,10 @@ public final class TransactionsStore {
                         SELECT o.id,COALESCE(o.completed_at,o.created_at),COALESCE(u.name,'—'),
                         COALESCE(t.name,'Fast Sale'),COALESCE(c.name,''),o.total,o.status,COALESCE(t.floor,''),
                         COALESCE(c.phone,''),COALESCE(o.payment_method,'—'),
-                        COALESCE((SELECT SUM(quantity) FROM order_items WHERE order_id=o.id),0),
-                        COALESCE(o.discount,0)+COALESCE((SELECT SUM(discount) FROM order_items WHERE order_id=o.id),0)
+                        COALESCE((SELECT SUM(quantity) FROM current_order_items WHERE order_id=o.id),0),
+                        COALESCE((SELECT corrected_discount FROM ticket_revisions WHERE order_id=o.id
+                                  ORDER BY id DESC LIMIT 1),o.discount,0)
+                        +COALESCE((SELECT SUM(discount) FROM current_order_items WHERE order_id=o.id),0)
                         FROM orders o LEFT JOIN users u ON u.id=o.user_id
                         LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN dining_tables t ON t.id=o.table_id
                         WHERE substr(COALESCE(o.completed_at,o.created_at),1,10) BETWEEN ? AND ?

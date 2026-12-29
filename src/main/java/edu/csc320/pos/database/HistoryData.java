@@ -222,8 +222,10 @@ public final class HistoryData {
                     db.connection()
                             .prepareStatement(
                                     "INSERT INTO"
-                                        + " ticket_revision_lines(revision_id,product_id,product_name,quantity,unit_price,options,discount,option_prices)"
-                                        + " VALUES(?,?,?,?,?,?,?,?)")) {
+                                        + " ticket_revision_lines(revision_id,product_id,product_name,quantity,unit_price,options,discount,option_prices,unit_cost)"
+                                        + " VALUES(?,?,?,?,?,?,?,?,COALESCE((SELECT unit_cost FROM"
+                                        + " order_items WHERE order_id=? AND product_id=? LIMIT"
+                                        + " 1),(SELECT cost_price FROM products WHERE id=?)))")) {
                 for (CartItem item : corrected) {
                     p.setInt(1, revisionId);
                     p.setInt(2, item.product().id());
@@ -233,6 +235,9 @@ public final class HistoryData {
                     p.setString(6, item.optionText());
                     p.setDouble(7, item.discount());
                     p.setString(8, item.optionPrices());
+                    p.setInt(9, orderId);
+                    p.setInt(10, item.product().id());
+                    p.setInt(11, item.product().id());
                     p.addBatch();
                 }
                 p.executeBatch();
@@ -356,9 +361,9 @@ public final class HistoryData {
                         s.executeQuery(
                                 "SELECT"
                                     + " oi.product_name,SUM(oi.quantity),SUM(oi.quantity*oi.unit_price-oi.discount)"
-                                    + " FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE"
-                                    + " o.status='COMPLETED' GROUP BY oi.product_name ORDER BY 3"
-                                    + " DESC")) {
+                                    + " FROM current_order_items oi JOIN orders o ON"
+                                    + " o.id=oi.order_id WHERE o.status='COMPLETED' GROUP BY"
+                                    + " oi.product_name ORDER BY 3 DESC")) {
             while (r.next()) out.add(new ProductSales(r.getString(1), r.getInt(2), r.getDouble(3)));
             return out;
         } catch (Exception e) {

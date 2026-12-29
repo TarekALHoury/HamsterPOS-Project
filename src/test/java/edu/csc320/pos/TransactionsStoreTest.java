@@ -3,6 +3,7 @@ package edu.csc320.pos;
 import static org.junit.jupiter.api.Assertions.*;
 
 import edu.csc320.pos.common.ReportDateFilter;
+import edu.csc320.pos.database.Database;
 import edu.csc320.pos.reports.TransactionsStore;
 
 import org.junit.jupiter.api.Test;
@@ -17,14 +18,16 @@ class TransactionsStoreTest {
                 var s = db.createStatement()) {
             s.execute(
                     "CREATE TABLE"
-                        + " order_items(order_id,product_id,product_name,quantity,unit_price,discount,options,option_prices)");
+                        + " order_items(order_id,product_id,product_name,quantity,unit_price,discount,options,option_prices,unit_cost)");
             s.execute("CREATE TABLE ticket_revisions(id,order_id)");
             s.execute(
-                    "CREATE TABLE"
-                        + " ticket_revision_lines(revision_id,product_id,product_name,quantity,unit_price,discount,options,option_prices)");
+                    "CREATE TABLE ticket_revision_lines(revision_id,product_id,product_name,"
+                            + "quantity,unit_price,discount,options,option_prices,unit_cost)");
+            s.execute(Database.CURRENT_ITEMS_VIEW);
             s.execute(
-                    "INSERT INTO order_items VALUES(1,10,'Original',2,8,1,'Sauce,"
-                        + " Crunch','1.25;0.75'),(2,20,'Other',1,5,0,'',NULL)");
+                    "INSERT INTO order_items VALUES"
+                            + "(1,10,'Original',2,8,1,'Sauce, Crunch','1.25;0.75',3),"
+                            + "(2,20,'Other',1,5,0,'',NULL,1)");
             var store = new TransactionsStore(db);
             assertEquals(15, store.items(1).getFirst().net());
             var addOns = store.items(1).getFirst().addOns();
@@ -33,7 +36,7 @@ class TransactionsStoreTest {
             s.execute("INSERT INTO ticket_revisions VALUES(1,1),(2,1)");
             s.execute(
                     "INSERT INTO ticket_revision_lines"
-                        + " VALUES(1,11,'Earlier',1,15,0,'',''),(2,12,'Corrected',3,6,3,'','')");
+                        + " VALUES(1,11,'Earlier',1,15,0,'','',NULL),(2,12,'Corrected',3,6,3,'','',NULL)");
             var items = store.items(1);
             assertEquals(1, items.size());
             assertEquals("Corrected", items.getFirst().product());
@@ -53,7 +56,14 @@ class TransactionsStoreTest {
             s.execute("CREATE TABLE users(id,name)");
             s.execute("CREATE TABLE customers(id,name,phone)");
             s.execute("CREATE TABLE dining_tables(id,name,floor)");
-            s.execute("CREATE TABLE order_items(order_id,quantity,discount)");
+            s.execute(
+                    "CREATE TABLE order_items(order_id,product_id,product_name,quantity,"
+                            + "unit_price,discount,options,option_prices,unit_cost)");
+            s.execute("CREATE TABLE ticket_revisions(id,order_id,corrected_discount)");
+            s.execute(
+                    "CREATE TABLE ticket_revision_lines(revision_id,product_id,product_name,"
+                            + "quantity,unit_price,discount,options,option_prices,unit_cost)");
+            s.execute(Database.CURRENT_ITEMS_VIEW);
             s.execute("CREATE TABLE sale_payments(order_id,method)");
             s.execute("INSERT INTO users VALUES(1,'Cashier')");
             s.execute("INSERT INTO customers VALUES(1,'Test Customer','123456')");
@@ -61,7 +71,7 @@ class TransactionsStoreTest {
                     "INSERT INTO orders"
                         + " VALUES(1,1,NULL,1,'2026-12-28T10:00:00','2026-12-28T23:59:59',30,'COMPLETED','MIXED',2),(2,1,NULL,NULL,'2026-12-28T12:00:00',NULL,50,'OPEN',NULL,0),(3,1,NULL,NULL,'2026-12-28T12:00:00','2026-12-28T12:01:00',20,'REFUNDED','CASH',0),(4,1,NULL,NULL,'2026-12-29T00:00:00','2026-12-29T00:00:00',40,'COMPLETED','CASH',0)");
             s.execute("INSERT INTO sale_payments VALUES(1,'CASH'),(1,'CASH'),(1,'CARD')");
-            s.execute("INSERT INTO order_items VALUES(1,2,3)");
+            s.execute("INSERT INTO order_items(order_id,quantity,discount) VALUES(1,2,3)");
             var store = new TransactionsStore(db);
             var date = LocalDate.of(2026, 12, 28);
             var period = new ReportDateFilter.Period(date, date);

@@ -52,10 +52,11 @@ public final class SalesProfitStore {
     /** How often each add-on sold and what it brought in, for completed orders. */
     public List<AddOnRow> addOns(ReportDateFilter.Period period) {
         String sql =
-                "SELECT i.quantity,i.unit_price,i.discount,i.options,i.option_prices,"
-                        + "o.total,o.subtotal-(SELECT COALESCE(SUM(discount),0) FROM order_items"
-                        + " WHERE order_id=o.id) FROM order_items i JOIN orders o ON"
-                        + " o.id=i.order_id WHERE o.status='COMPLETED' AND "
+                "SELECT"
+                    + " i.quantity,i.unit_price,i.discount,i.options,i.option_prices,o.total,(SELECT"
+                    + " SUM(quantity*unit_price-discount) FROM current_order_items WHERE"
+                    + " order_id=o.id) FROM current_order_items i JOIN orders o ON o.id=i.order_id"
+                    + " WHERE o.status='COMPLETED' AND "
                         + period.sql("o.completed_at");
         Map<String, AddOnRow> rows = new HashMap<>();
         try (var s = db.connection().createStatement();
@@ -99,21 +100,17 @@ public final class SalesProfitStore {
     /** Sales and cost per product for completed orders in the date range. */
     public List<Row> rows(ReportDateFilter.Period period) {
         // An order-level discount is shared between its lines in proportion to their value.
-        String lines = "(SELECT COALESCE(SUM(discount),0) FROM order_items WHERE order_id=o.id)";
         String share =
-                "CASE WHEN o.subtotal-"
-                        + lines
-                        + ">0 THEN o.total/(o.subtotal-"
-                        + lines
-                        + ") ELSE 0 END";
+                "COALESCE(o.total/NULLIF((SELECT SUM(quantity*unit_price-discount) FROM"
+                        + " current_order_items WHERE order_id=o.id),0),0)";
         String sql =
                 "SELECT"
                     + " MAX(COALESCE(p.barcode,'')),i.product_name,SUM(i.quantity),SUM(i.quantity*i.unit_price),"
                     + "SUM((i.quantity*i.unit_price-i.discount)*"
                         + share
-                        + "),SUM(i.quantity*COALESCE(i.unit_cost,p.cost_price,0)) FROM order_items"
-                        + " i JOIN orders o ON o.id=i.order_id LEFT JOIN products p ON"
-                        + " p.id=i.product_id WHERE o.status='COMPLETED' AND "
+                        + "),SUM(i.quantity*COALESCE(i.unit_cost,p.cost_price,0)) FROM"
+                        + " current_order_items i JOIN orders o ON o.id=i.order_id LEFT JOIN"
+                        + " products p ON p.id=i.product_id WHERE o.status='COMPLETED' AND "
                         + period.sql("o.completed_at")
                         + " GROUP BY i.product_id,i.product_name ORDER BY 5 DESC";
         List<Row> rows = new ArrayList<>();
