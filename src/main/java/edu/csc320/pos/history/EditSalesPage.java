@@ -1050,7 +1050,7 @@ public class EditSalesPage {
                                                             .toList()));
             CartItem item =
                     same
-                            ? new CartItem(chosen, count, selected, original.unitPrice())
+                            ? new CartItem(chosen, count, original.options(), original.unitPrice())
                             : new CartItem(chosen, count, selected);
             double value =
                     discount.getText().isBlank()

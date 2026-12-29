@@ -2,6 +2,7 @@ package edu.csc320.pos.reports;
 
 import edu.csc320.pos.common.Models;
 import edu.csc320.pos.common.ReportDateFilter;
+import edu.csc320.pos.database.AddOnData;
 
 import java.sql.*;
 import java.time.LocalDateTime;
@@ -40,7 +41,8 @@ public final class TransactionsStore {
             Models.SaleSummary sale, String phone, String payment, int items, double discount) {}
 
     /** One product line of a ticket. */
-    public record Item(String code, String product, int quantity, double net) {}
+    public record Item(
+            String code, String product, int quantity, double net, List<AddOnData.Charge> addOns) {}
 
     /** The lines of a ticket, using its latest correction. */
     public List<Item> items(int ticket) throws SQLException {
@@ -49,12 +51,12 @@ public final class TransactionsStore {
         String sql =
                 """
                 SELECT CAST(product_id AS TEXT),product_name,quantity,
-                       MAX(0,quantity*unit_price-COALESCE(discount,0))
+                       MAX(0,quantity*unit_price-COALESCE(discount,0)),options,option_prices
                 FROM ticket_revision_lines
                 WHERE revision_id=(SELECT MAX(id) FROM ticket_revisions WHERE order_id=?)
                 UNION ALL
                 SELECT CAST(product_id AS TEXT),product_name,quantity,
-                       MAX(0,quantity*unit_price-COALESCE(discount,0))
+                       MAX(0,quantity*unit_price-COALESCE(discount,0)),options,option_prices
                 FROM order_items WHERE order_id=?
                 AND NOT EXISTS(SELECT 1 FROM ticket_revisions WHERE order_id=?)
                 """;
@@ -65,7 +67,12 @@ public final class TransactionsStore {
             try (var r = s.executeQuery()) {
                 while (r.next())
                     result.add(
-                            new Item(r.getString(1), r.getString(2), r.getInt(3), r.getDouble(4)));
+                            new Item(
+                                    r.getString(1),
+                                    r.getString(2),
+                                    r.getInt(3),
+                                    r.getDouble(4),
+                                    AddOnData.charges(db, r.getString(5), r.getString(6))));
             }
         }
         return result;

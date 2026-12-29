@@ -126,6 +126,9 @@ public final class Database implements AutoCloseable {
             addColumnIfMissing("order_items", "discount", "REAL NOT NULL DEFAULT 0");
             addColumnIfMissing("orders", "sent_items", "TEXT");
             addColumnIfMissing("order_items", "unit_cost", "REAL");
+            // What each add-on cost when it was sold, in the same order as the names.
+            addColumnIfMissing("order_items", "option_prices", "TEXT");
+            addColumnIfMissing("ticket_revision_lines", "option_prices", "TEXT");
             addColumnIfMissing("products", "max_stock", "INTEGER");
             addColumnIfMissing("products", "oversell", "TEXT NOT NULL DEFAULT 'DEFAULT'");
             addColumnIfMissing("dining_tables", "active", "INTEGER NOT NULL DEFAULT 1");

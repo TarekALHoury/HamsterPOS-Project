@@ -20,6 +20,7 @@ public final class SalesProfitPage {
     private final AppState app;
     private final SalesProfitStore store;
     private final TableView<SalesProfitStore.Row> table = new TableView<>();
+    private final TableView<SalesProfitStore.AddOnRow> addOns = new TableView<>();
     private final GridPane cards = new GridPane();
     private final Label range = new Label();
 
@@ -49,7 +50,19 @@ public final class SalesProfitPage {
         buildTable();
         table.setMinHeight(240);
 
-        VBox body = new VBox(10, top, cards, table);
+        buildAddOnTable();
+        Label addOnNote =
+                new Label("Already included in the product figures above. * uses today's price.");
+        addOnNote.getStyleClass().add("dashboard-muted");
+        VBox body =
+                new VBox(
+                        10,
+                        top,
+                        cards,
+                        table,
+                        ScreenUtil.heading("Add-ons sold"),
+                        addOnNote,
+                        addOns);
         body.setPadding(new Insets(10, 18, 18, 18));
         VBox.setVgrow(table, Priority.ALWAYS);
         refresh(today);
@@ -75,6 +88,26 @@ public final class SalesProfitPage {
         column("Actual profit", 100, SalesProfitStore.Row::actualProfit, this::money);
         marginColumn();
         column("Units", 64, SalesProfitStore.Row::units, String::valueOf);
+    }
+
+    /** The table of add-ons: how many sold and what they brought in. */
+    private void buildAddOnTable() {
+        addOns.setId("profit-addons");
+        addOns.setPlaceholder(new Label("No add-ons sold in this period."));
+        addOns.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        addOns.setMinHeight(200);
+        addOns.setPrefHeight(200);
+        addOnColumn("Add-on", r -> r.name() + (r.estimated() ? " *" : ""));
+        addOnColumn("Sold", r -> String.valueOf(r.units()));
+        addOnColumn("Charges", r -> money(r.charges()));
+        addOnColumn("Actual sales", r -> money(r.actualSales()));
+    }
+
+    /** Adds one column to the add-on table. */
+    private void addOnColumn(String title, Function<SalesProfitStore.AddOnRow, String> value) {
+        TableColumn<SalesProfitStore.AddOnRow, String> column = new TableColumn<>(title);
+        column.setCellValueFactory(v -> new ReadOnlyObjectWrapper<>(value.apply(v.getValue())));
+        addOns.getColumns().add(column);
     }
 
     /** Margin column, green for a profit and red for a loss. */
@@ -141,6 +174,7 @@ public final class SalesProfitPage {
             return;
         }
         table.getItems().setAll(rows);
+        addOns.getItems().setAll(store.addOns(period));
         double expected = rows.stream().mapToDouble(SalesProfitStore.Row::expectedSales).sum();
         double actual = rows.stream().mapToDouble(SalesProfitStore.Row::actualSales).sum();
         double cogs = rows.stream().mapToDouble(SalesProfitStore.Row::cogs).sum();

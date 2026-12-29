@@ -14,6 +14,37 @@ public final class AddOnData {
         this.db = db;
     }
 
+    /** One add-on on a sold line. Estimated means its price was not saved with the sale. */
+    public record Charge(String name, double price, boolean estimated) {}
+
+    /**
+     * Pairs the saved add-on names with their saved prices. Sales made before prices were saved use
+     * the add-on's current price.
+     */
+    public static List<Charge> charges(Connection connection, String names, String prices)
+            throws SQLException {
+        List<Charge> out = new ArrayList<>();
+        if (names == null || names.isBlank()) return out;
+        String[] name = names.split(", ");
+        String[] price = prices == null || prices.isBlank() ? new String[0] : prices.split(";");
+        for (int i = 0; i < name.length; i++) {
+            if (price.length == name.length) {
+                out.add(new Charge(name[i], Double.parseDouble(price[i]), false));
+                continue;
+            }
+            try (var p =
+                    connection.prepareStatement(
+                            "SELECT price FROM addons WHERE name=? ORDER BY active DESC,id DESC"
+                                    + " LIMIT 1")) {
+                p.setString(1, name[i]);
+                try (var r = p.executeQuery()) {
+                    out.add(new Charge(name[i], r.next() ? r.getDouble(1) : 0, true));
+                }
+            }
+        }
+        return out;
+    }
+
     /** The add-ons offered when this product is chosen. */
     public List<AddOn> addOnsForProduct(int productId) {
         List<AddOn> out = new ArrayList<>();

@@ -249,6 +249,7 @@ public final class TransactionsPage {
                             for (int i = 0; i < titles.length; i++)
                                 nested.add(muted(titles[i]), i, 0);
                             int index = 1;
+                            boolean estimated = false;
                             for (Item item : store.items(sale.id())) {
                                 String[] values = {
                                     item.code() == null ? "—" : item.code(),
@@ -264,6 +265,26 @@ public final class TransactionsPage {
                                     nested.add(label, i, index);
                                 }
                                 index++;
+                                // Each add-on of the line, already counted in the line above.
+                                for (var addOn : item.addOns()) {
+                                    estimated |= addOn.estimated();
+                                    nested.add(
+                                            muted(
+                                                    "    + "
+                                                            + addOn.name()
+                                                            + (addOn.estimated() ? " *" : "")
+                                                            + "  ("
+                                                            + money(addOn.price())
+                                                            + " each)"),
+                                            1,
+                                            index);
+                                    nested.add(muted(Integer.toString(item.quantity())), 2, index);
+                                    nested.add(
+                                            muted(money(addOn.price() * item.quantity())),
+                                            3,
+                                            index);
+                                    index++;
+                                }
                             }
                             details.getChildren().add(nested);
                             details.getChildren()
@@ -271,7 +292,14 @@ public final class TransactionsPage {
                                             muted(
                                                     "Item amounts include item discounts;"
                                                         + " order-level discounts are reflected in"
-                                                        + " the order total."));
+                                                        + " the order total. Add-on lines are"
+                                                        + " already included in the item above."));
+                            if (estimated)
+                                details.getChildren()
+                                        .add(
+                                                muted(
+                                                        "* Price not saved with this sale; today's"
+                                                            + " price."));
                             if (index == 1)
                                 details.getChildren().add(muted("No receipt items recorded."));
                         } catch (Exception ex) {

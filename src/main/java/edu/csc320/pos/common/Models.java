@@ -236,6 +236,14 @@ public final class Models {
             return Math.max(0, subtotal() - discount);
         }
 
+        /** Option prices in the same order as the names, as stored. */
+        public String optionPrices() {
+            return options.stream()
+                    .map(o -> Double.toString(o.price()))
+                    .reduce((a, b) -> a + ";" + b)
+                    .orElse("");
+        }
+
         /** Option names joined with commas, as stored and printed. */
         public String optionText() {
             return options.stream().map(AddOn::name).reduce((a, b) -> a + ", " + b).orElse("");

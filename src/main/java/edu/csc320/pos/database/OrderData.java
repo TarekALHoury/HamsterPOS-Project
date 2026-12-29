@@ -78,11 +78,12 @@ public final class OrderData {
                 db.connection()
                         .prepareStatement(
                                 "INSERT INTO"
-                                    + " order_items(order_id,product_id,product_name,quantity,unit_price,options,discount,unit_cost)"
-                                    + " VALUES(?,?,?,?,?,?,?,(SELECT cost_price FROM products WHERE"
-                                    + " id=?))")) {
+                                    + " order_items(order_id,product_id,product_name,quantity,unit_price,options,discount,option_prices,unit_cost)"
+                                    + " VALUES(?,?,?,?,?,?,?,?,(SELECT cost_price FROM products"
+                                    + " WHERE id=?))")) {
             for (CartItem i : cart) {
-                p.setInt(8, i.product().id());
+                p.setString(8, i.optionPrices());
+                p.setInt(9, i.product().id());
                 p.setInt(1, id);
                 p.setInt(2, i.product().id());
                 p.setString(3, i.product().name());
@@ -137,10 +138,12 @@ public final class OrderData {
                                     r.getBoolean("active"),
                                     r.getBoolean("track_stock"));
                     List<AddOn> selected = new ArrayList<>();
-                    String optionText = r.getString("options");
-                    if (optionText != null && !optionText.isBlank())
-                        for (String name : optionText.split(", "))
-                            selected.add(new AddOn(0, "", name, 0, false));
+                    for (var charge :
+                            AddOnData.charges(
+                                    db.connection(),
+                                    r.getString("options"),
+                                    r.getString("option_prices")))
+                        selected.add(new AddOn(0, "", charge.name(), charge.price(), false));
                     out.add(
                             new CartItem(
                                     product,

@@ -222,8 +222,8 @@ public final class HistoryData {
                     db.connection()
                             .prepareStatement(
                                     "INSERT INTO"
-                                        + " ticket_revision_lines(revision_id,product_id,product_name,quantity,unit_price,options,discount)"
-                                        + " VALUES(?,?,?,?,?,?,?)")) {
+                                        + " ticket_revision_lines(revision_id,product_id,product_name,quantity,unit_price,options,discount,option_prices)"
+                                        + " VALUES(?,?,?,?,?,?,?,?)")) {
                 for (CartItem item : corrected) {
                     p.setInt(1, revisionId);
                     p.setInt(2, item.product().id());
@@ -232,6 +232,7 @@ public final class HistoryData {
                     p.setDouble(5, item.unitPrice());
                     p.setString(6, item.optionText());
                     p.setDouble(7, item.discount());
+                    p.setString(8, item.optionPrices());
                     p.addBatch();
                 }
                 p.executeBatch();

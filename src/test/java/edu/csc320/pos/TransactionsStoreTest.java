@@ -17,18 +17,23 @@ class TransactionsStoreTest {
                 var s = db.createStatement()) {
             s.execute(
                     "CREATE TABLE"
-                        + " order_items(order_id,product_id,product_name,quantity,unit_price,discount)");
+                        + " order_items(order_id,product_id,product_name,quantity,unit_price,discount,options,option_prices)");
             s.execute("CREATE TABLE ticket_revisions(id,order_id)");
             s.execute(
                     "CREATE TABLE"
-                        + " ticket_revision_lines(revision_id,product_id,product_name,quantity,unit_price,discount)");
-            s.execute("INSERT INTO order_items VALUES(1,10,'Original',2,8,1),(2,20,'Other',1,5,0)");
+                        + " ticket_revision_lines(revision_id,product_id,product_name,quantity,unit_price,discount,options,option_prices)");
+            s.execute(
+                    "INSERT INTO order_items VALUES(1,10,'Original',2,8,1,'Sauce,"
+                        + " Crunch','1.25;0.75'),(2,20,'Other',1,5,0,'',NULL)");
             var store = new TransactionsStore(db);
             assertEquals(15, store.items(1).getFirst().net());
+            var addOns = store.items(1).getFirst().addOns();
+            assertEquals("Crunch", addOns.get(1).name());
+            assertEquals(0.75, addOns.get(1).price());
             s.execute("INSERT INTO ticket_revisions VALUES(1,1),(2,1)");
             s.execute(
                     "INSERT INTO ticket_revision_lines"
-                            + " VALUES(1,11,'Earlier',1,15,0),(2,12,'Corrected',3,6,3)");
+                        + " VALUES(1,11,'Earlier',1,15,0,'',''),(2,12,'Corrected',3,6,3,'','')");
             var items = store.items(1);
             assertEquals(1, items.size());
             assertEquals("Corrected", items.getFirst().product());

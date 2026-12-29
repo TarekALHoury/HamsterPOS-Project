@@ -1,6 +1,7 @@
 package edu.csc320.pos.reports;
 
 import edu.csc320.pos.common.ReportDateFilter;
+import edu.csc320.pos.database.AddOnData;
 import edu.csc320.pos.database.Database;
 
 import java.sql.*;
@@ -37,11 +38,62 @@ public final class SalesProfitStore {
         }
     }
 
+    /** What one add-on sold. */
+    public record AddOnRow(
+            String name, int units, double charges, double actualSales, boolean estimated) {}
+
     private final Database db;
 
     /** Works on the shared database connection. */
     public SalesProfitStore(Database db) {
         this.db = db;
+    }
+
+    /** How often each add-on sold and what it brought in, for completed orders. */
+    public List<AddOnRow> addOns(ReportDateFilter.Period period) {
+        String sql =
+                "SELECT i.quantity,i.unit_price,i.discount,i.options,i.option_prices,"
+                        + "o.total,o.subtotal-(SELECT COALESCE(SUM(discount),0) FROM order_items"
+                        + " WHERE order_id=o.id) FROM order_items i JOIN orders o ON"
+                        + " o.id=i.order_id WHERE o.status='COMPLETED' AND "
+                        + period.sql("o.completed_at");
+        Map<String, AddOnRow> rows = new HashMap<>();
+        try (var s = db.connection().createStatement();
+                var r = s.executeQuery(sql)) {
+            while (r.next()) {
+                int quantity = r.getInt(1);
+                double gross = quantity * r.getDouble(2);
+                // The share of the price left after the line and order discounts.
+                double kept =
+                        gross > 0 && r.getDouble(7) > 0
+                                ? (gross - r.getDouble(3)) / gross * r.getDouble(6) / r.getDouble(7)
+                                : 0;
+                for (var addOn :
+                        AddOnData.charges(db.connection(), r.getString(4), r.getString(5))) {
+                    double charged = addOn.price() * quantity;
+                    rows.merge(
+                            addOn.name(),
+                            new AddOnRow(
+                                    addOn.name(),
+                                    quantity,
+                                    charged,
+                                    charged * kept,
+                                    addOn.estimated()),
+                            (a, b) ->
+                                    new AddOnRow(
+                                            a.name(),
+                                            a.units() + b.units(),
+                                            a.charges() + b.charges(),
+                                            a.actualSales() + b.actualSales(),
+                                            a.estimated() || b.estimated()));
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not load add-on sales.", e);
+        }
+        return rows.values().stream()
+                .sorted(Comparator.comparingDouble(AddOnRow::charges).reversed())
+                .toList();
     }
 
     /** Sales and cost per product for completed orders in the date range. */
