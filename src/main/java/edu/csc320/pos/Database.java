@@ -74,7 +74,6 @@ public class Database implements AutoCloseable {
             addColumnIfMissing("products","max_stock","INTEGER");
             addColumnIfMissing("products","oversell","TEXT NOT NULL DEFAULT 'DEFAULT'");
             addColumnIfMissing("dining_tables","active","INTEGER NOT NULL DEFAULT 1");
-            addColumnIfMissing("dining_tables","shape","TEXT NOT NULL DEFAULT 'SQUARE'");
             addColumnIfMissing("dining_tables","pos_x","INTEGER");
             addColumnIfMissing("dining_tables","pos_y","INTEGER");
             execute("CREATE TABLE IF NOT EXISTS floors(name TEXT PRIMARY KEY)");
@@ -124,9 +123,14 @@ public class Database implements AutoCloseable {
         int tableCount = count("dining_tables");
         // Seed tables only once, so tables deleted in Maintenance stay deleted.
         if (tableCount == 0 && scalar("SELECT COUNT(*) FROM settings WHERE key='tables_seeded'") == 0) {
-            for (int i=1;i<=16;i++) addTable(i<=10 ? "Main Floor" : "Terrace", "Table " + i, i%5==0 ? 6 : 4);
+            for (int i=1;i<=20;i++) addTable(i<=10 ? "Main Floor" : "Terrace", "Table " + i, i%5==0 ? 6 : 4);
         }
         setDefault("tables_seeded", "true");
+        // Positions used to be fine grid cells; they are now card slots, so arrange those floors afresh.
+        if (scalar("SELECT COUNT(*) FROM settings WHERE key='layout_slots'") == 0) {
+            execute("UPDATE dining_tables SET pos_x=NULL,pos_y=NULL");
+            setDefault("layout_slots", "true");
+        }
         execute("INSERT OR IGNORE INTO floors(name) SELECT DISTINCT floor FROM dining_tables WHERE active=1");
         if (scalar("SELECT COUNT(*) FROM settings WHERE key='reasons_seeded'") == 0) {
             for (String reason : List.of("Customer changed their mind", "Wrong item entered", "Quality issue", "Duplicate order")) execute("INSERT INTO cancel_reasons(name) VALUES(?)", reason);

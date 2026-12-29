@@ -92,6 +92,3 @@
 .profit-card { -fx-background-color: #272730; -fx-border-color: #4b4057; }
 .profit-note { -fx-text-fill: #aaa5b5; }
 .maintenance-tile { -fx-background-color: #272730; -fx-border-color: #4b4057; -fx-text-fill: #ededf4; }
-.floor-canvas { -fx-background-color: #22222a, linear-gradient(from 0px 0px to 24px 0px, repeat, #35303f 0%, #35303f 4%, transparent 4.1%, transparent 100%), linear-gradient(from 0px 0px to 0px 24px, repeat, #35303f 0%, #35303f 4%, transparent 4.1%, transparent 100%); }
-.floor-table { -fx-background-color: #33283f; -fx-border-color: #4b4057; }
-.floor-table-selected { -fx-background-color: #46325a; -fx-border-color: #b65cff; }

@@ -6,14 +6,14 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.scene.shape.SVGPath;
 import java.util.*;
-import static edu.csc320.pos.FloorLayout.CELL;
 
-/** Floors and tables on a grid: drag tables into place, then save the layout. */
+/** Floors and tables: drag tables into place, then save the layout. */
 public final class FloorPlanPage {
     private final AppState app;
     private final MaintenanceStore store;
     private final MaintenancePage owner;
     private final Map<Integer,FloorLayout.Spot> moved=new HashMap<>();
+    private final Map<Integer,Integer> openOrders=new HashMap<>();
     private final FlowPane floorBar=new FlowPane(8,8);
     private final Pane canvas=new Pane();
     private final Button save=ScreenUtil.primary("Save layout"),cancel=new Button("Cancel"),edit=new Button("Edit table"),
@@ -29,7 +29,7 @@ public final class FloorPlanPage {
 
     public Parent view(){
         save.setId("layout-save");cancel.setId("layout-cancel");addOne.setId("maintenance-add");
-        save.setOnAction(e->{try{moved.forEach((id,spot)->store.setPosition(id,spot.x(),spot.y()));moved.clear();load();}catch(Exception ex){ScreenUtil.error("Could not save layout",ex.getMessage());}});
+        save.setOnAction(e->{try{moved.forEach((id,spot)->store.setPosition(id,spot.column(),spot.row()));moved.clear();load();}catch(Exception ex){ScreenUtil.error("Could not save layout",ex.getMessage());}});
         cancel.setOnAction(e->{moved.clear();load();});
         edit.setOnAction(e->{if(selected!=null)tableForm(selected);});
         rename.setOnAction(e->floorForm(floor));
@@ -39,7 +39,7 @@ public final class FloorPlanPage {
         HBox tools=new HBox(8,rename,remove,gap,edit,addMany,addOne,cancel,save);tools.setAlignment(Pos.CENTER_LEFT);
         canvas.getStyleClass().add("floor-canvas");canvas.setId("floor-canvas");
         canvas.setOnMousePressed(e->{if(e.getTarget()==canvas&&selected!=null){selected=null;render();}});
-        StackPane holder=new StackPane(canvas);holder.setAlignment(Pos.TOP_CENTER);
+        StackPane holder=new StackPane(canvas);holder.setAlignment(Pos.TOP_LEFT);
         ScrollPane scroll=new ScrollPane(holder);scroll.setFitToWidth(true);scroll.getStyleClass().add("history-scroll");
         VBox body=new VBox(10,floorBar,tools,scroll);VBox.setVgrow(scroll,Priority.ALWAYS);
         load();return body;
@@ -55,10 +55,11 @@ public final class FloorPlanPage {
         }
         Button addFloor=new Button("+ Add floor");addFloor.setId("floor-add");addFloor.getStyleClass().add("floor-button");addFloor.setOnAction(e->floorForm(null));
         floorBar.getChildren().add(addFloor);
+        openOrders.clear();app.db().tables("").forEach(t->openOrders.put(t.id(),t.openOrderId()));
         tables=store.tables().stream().filter(t->t.floor().equals(floor)).toList();
         spots=FloorLayout.arrange(tables,moved);
         // Give new tables a lasting position so they do not shift when others are moved.
-        for(var table:tables)if(table.x()==null&&!moved.containsKey(table.id()))store.setPosition(table.id(),spots.get(table.id()).x(),spots.get(table.id()).y());
+        for(var table:tables)if(table.x()==null&&!moved.containsKey(table.id()))store.setPosition(table.id(),spots.get(table.id()).column(),spots.get(table.id()).row());
         tables=store.tables().stream().filter(t->t.floor().equals(floor)).toList();
         selected=selected==null?null:tables.stream().filter(t->t.id()==selected.id()).findFirst().orElse(null);
         render();
@@ -66,27 +67,27 @@ public final class FloorPlanPage {
 
     private void render(){
         spots=FloorLayout.arrange(tables,moved);
-        int rows=18;for(var table:tables)rows=Math.max(rows,spots.get(table.id()).y()+FloorLayout.height(table.shape())+4);
-        double width=FloorLayout.COLUMNS*CELL,height=rows*CELL;canvas.setMinSize(width,height);canvas.setPrefSize(width,height);canvas.setMaxSize(width,height);
+        // One spare row below the last table gives somewhere to drag to.
+        int rows=2;for(var table:tables)rows=Math.max(rows,spots.get(table.id()).row()+2);
+        double width=new FloorLayout.Spot(FloorLayout.COLUMNS,0).x(),height=new FloorLayout.Spot(0,rows).y();
+        canvas.setMinSize(width,height);canvas.setPrefSize(width,height);canvas.setMaxSize(width,height);
         canvas.getChildren().clear();
         VBox chosen=null;
         for(var table:tables){
             VBox card=card(table);canvas.getChildren().add(card);
             if(selected!=null&&selected.id()==table.id()){card.getStyleClass().add("floor-table-selected");chosen=card;}
         }
-        if(tables.isEmpty()){Label empty=new Label(floor==null?"Add a floor to start.":"No tables on this floor yet.");empty.getStyleClass().add("history-empty");empty.relocate(CELL,CELL);canvas.getChildren().add(empty);}
+        if(tables.isEmpty()){Label empty=new Label(floor==null?"Add a floor to start.":"No tables on this floor yet.");empty.getStyleClass().add("history-empty");empty.relocate(FloorLayout.PADDING,FloorLayout.PADDING);canvas.getChildren().add(empty);}
         if(chosen!=null)canvas.getChildren().add(trash(selected,chosen));
         edit.setDisable(selected==null);save.setDisable(!dirty());cancel.setDisable(!dirty());
         rename.setDisable(floor==null);remove.setDisable(floor==null);addOne.setDisable(floor==null);addMany.setDisable(floor==null);
     }
 
     private VBox card(MaintenanceStore.Table table){
-        Label name=new Label(table.name()),seats=new Label(table.seats()+" seats");name.getStyleClass().add("table-name");seats.getStyleClass().add("dashboard-muted");
-        VBox card=new VBox(4,name,seats);card.setAlignment(Pos.CENTER);card.getStyleClass().add("floor-table");card.setUserData(table);card.setId("floor-table-"+table.id());
-        if("ROUND".equals(table.shape()))card.getStyleClass().add("table-round");
-        double w=FloorLayout.width(table.shape())*CELL,h=FloorLayout.height(table.shape())*CELL;
-        card.setMinSize(w,h);card.setPrefSize(w,h);card.setMaxSize(w,h);card.resize(w,h);
-        var spot=spots.get(table.id());card.relocate(spot.x()*CELL,spot.y()*CELL);
+        VBox card=TablesPage.card(new Models.DiningTable(table.id(),table.floor(),table.name(),table.seats(),table.occupied(),openOrders.get(table.id())));
+        card.getStyleClass().add("floor-table");card.setId("floor-table-"+table.id());
+        double w=FloorLayout.WIDTH,h=FloorLayout.HEIGHT;
+        var spot=spots.get(table.id());card.relocate(spot.x(),spot.y());
         double[] grab=new double[2];boolean[] dragging={false};
         card.setOnMousePressed(e->{
             grab[0]=e.getSceneX()-card.getLayoutX();grab[1]=e.getSceneY()-card.getLayoutY();dragging[0]=false;
@@ -101,7 +102,7 @@ public final class FloorPlanPage {
             e.consume();
         });
         card.setOnMouseReleased(e->{
-            if(dragging[0])move(table,(int)Math.round(card.getLayoutX()/CELL),(int)Math.round(card.getLayoutY()/CELL));
+            if(dragging[0])move(table,FloorLayout.nearest(card.getLayoutX(),card.getLayoutY()));
             render();
             if(e.getClickCount()==2&&!dragging[0])tableForm(table);
             e.consume();
@@ -109,17 +110,20 @@ public final class FloorPlanPage {
         return card;
     }
 
-    /** Snaps a table to a grid cell; a drop on top of another table is refused. */
-    void move(MaintenanceStore.Table table,int x,int y){
-        var target=new FloorLayout.Spot(Math.max(0,Math.min(FloorLayout.COLUMNS-FloorLayout.width(table.shape()),x)),Math.max(0,y));
-        for(var other:tables)if(other.id()!=table.id()&&FloorLayout.overlaps(target,table.shape(),spots.get(other.id()),other.shape(),0))return;
-        if(table.x()!=null&&target.x()==table.x()&&target.y()==table.y())moved.remove(table.id());else moved.put(table.id(),target);
+    /** Drops a table into a slot; a table already there takes the dragged one's place. */
+    private void move(MaintenanceStore.Table table,FloorLayout.Spot target){
+        var from=spots.get(table.id());
+        for(var other:tables)if(other.id()!=table.id()&&spots.get(other.id()).equals(target))place(other,from);
+        place(table,target);
+    }
+    private void place(MaintenanceStore.Table table,FloorLayout.Spot spot){
+        if(table.x()!=null&&spot.column()==table.x()&&spot.row()==table.y())moved.remove(table.id());else moved.put(table.id(),spot);
     }
 
     private Button trash(MaintenanceStore.Table table,VBox card){
         SVGPath bin=new SVGPath();bin.setContent("M3 5 H19 M7 5 V2 H15 V5 M5 5 L6 20 H16 L17 5 M9 8 V17 M13 8 V17");bin.getStyleClass().add("floor-trash-icon");
         Button button=new Button(null,bin);button.getStyleClass().add("floor-trash");button.setAccessibleText("Delete "+table.name());
-        button.relocate(Math.min(card.getLayoutX()+card.getPrefWidth()-20,FloorLayout.COLUMNS*CELL-34),Math.max(0,card.getLayoutY()-12));
+        button.relocate(card.getLayoutX()+card.getPrefWidth()-24,Math.max(0,card.getLayoutY()-6));
         button.setOnAction(e->owner.confirmDelete("Delete table?","Delete "+table.name()+" from "+table.floor()+"?",()->store.deleteTable(table.id()),()->{moved.remove(table.id());selected=null;load();}));
         return button;
     }
@@ -131,34 +135,23 @@ public final class FloorPlanPage {
             floor=name.getText().trim();selected=null;load();
         },new Label("Floor name"),name);
     }
-    private ComboBox<String> shapes(String value){
-        ComboBox<String> shape=new ComboBox<>();shape.getItems().setAll("Square","Rectangle","Round");
-        shape.setValue(shape.getItems().get(Math.max(0,FloorLayout.SHAPES.indexOf(value))));return shape;
-    }
     private int nextNumber(){
         return store.tables().stream().map(t->t.name().replaceAll("\\D","")).filter(d->!d.isEmpty()&&d.length()<7).mapToInt(Integer::parseInt).max().orElse(0)+1;
     }
     private void tableForm(MaintenanceStore.Table table){
         TextField name=new TextField(table==null?"Table "+nextNumber():table.name()),seats=new TextField(table==null?"4":String.valueOf(table.seats()));
-        ComboBox<String> shape=shapes(table==null?"SQUARE":table.shape()),where=new ComboBox<>();where.getItems().setAll(app.db().floors());where.setValue(table==null?floor:table.floor());
+        ComboBox<String> where=new ComboBox<>();where.getItems().setAll(app.db().floors());where.setValue(table==null?floor:table.floor());
         owner.form(table==null?"Add table":"Edit table",()->{
-            String chosen=shape.getValue().toUpperCase(Locale.ROOT);
-            store.saveTable(table==null?0:table.id(),where.getValue(),name.getText(),ScreenUtil.whole(seats.getText(),"Seats"),chosen);
+            store.saveTable(table==null?0:table.id(),where.getValue(),name.getText(),ScreenUtil.whole(seats.getText(),"Seats"));
             if(table!=null&&!table.floor().equals(where.getValue()))moved.remove(table.id());
-            // A bigger shape may no longer fit where it was, so find it a new space.
-            else if(table!=null&&!table.shape().equals(chosen)){
-                var spot=spots.get(table.id());
-                if(tables.stream().anyMatch(o->o.id()!=table.id()&&FloorLayout.overlaps(spot,chosen,spots.get(o.id()),o.shape(),0))
-                        ||spot.x()+FloorLayout.width(chosen)>FloorLayout.COLUMNS){moved.remove(table.id());store.setPosition(table.id(),null,null);}
-            }
             load();
-        },new Label("Table name"),name,new Label("Seats"),seats,new Label("Shape"),shape,new Label("Floor"),where);
+        },new Label("Table name"),name,new Label("Seats"),seats,new Label("Floor"),where);
     }
     private void multipleForm(){
-        TextField count=new TextField("4"),seats=new TextField("4");ComboBox<String> shape=shapes("SQUARE");
+        TextField count=new TextField("4"),seats=new TextField("4");
         owner.form("Add multiple tables",()->{
-            store.addTables(floor,ScreenUtil.whole(count.getText(),"Number of tables"),ScreenUtil.whole(seats.getText(),"Seats"),shape.getValue().toUpperCase(Locale.ROOT),nextNumber());
+            store.addTables(floor,ScreenUtil.whole(count.getText(),"Number of tables"),ScreenUtil.whole(seats.getText(),"Seats"),nextNumber());
             load();
-        },new Label("Number of tables"),count,new Label("Seats at each"),seats,new Label("Shape"),shape);
+        },new Label("Number of tables"),count,new Label("Seats at each"),seats);
     }
 }

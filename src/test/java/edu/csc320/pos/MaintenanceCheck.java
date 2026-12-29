@@ -27,13 +27,14 @@ public final class MaintenanceCheck {
             db.saveCashierAccess(List.of("Reports","Maintenance"));
             check(db.canOpen(sam,"Reports")&&!db.canOpen(sam,"Close Cash")&&!db.canOpen(sam,"Maintenance"),"Saved access");
 
-            store.addFloor("Roof");store.saveTable(0,"Roof","R1",2,"SQUARE");
+            store.addFloor("Roof");store.saveTable(0,"Roof","R1",2);
             rejects(()->store.deleteFloor("Roof"),"Floor with tables");
             store.renameFloor("Roof","Rooftop");
             var table=store.tables().stream().filter(t->t.name().equals("R1")).findFirst().orElseThrow();
             check(table.floor().equals("Rooftop"),"Rename moves tables");
             store.deleteTable(table.id());store.deleteFloor("Rooftop");
             check(!db.floors().contains("Rooftop"),"Floor deleted");
+            check(db.tables("Main Floor").size()==10&&db.tables("Terrace").size()==10,"Ten tables on each floor");
             var first=store.tables().getFirst();store.deleteTable(first.id());
 
             store.saveReason(0,"Spilled");rejects(()->store.saveReason(0,"spilled"),"Duplicate reason");
@@ -53,7 +54,7 @@ public final class MaintenanceCheck {
         }
         try(Database db=new Database()){
             db.initialize();var store=new MaintenanceStore(db);
-            check(store.tables().size()==15,"Deleted table stays deleted after restart");
+            check(store.tables().size()==19,"Deleted table stays deleted after restart");
         }
         System.out.println("PASS: users, roles, floors, tables, reasons and user reports");
     }

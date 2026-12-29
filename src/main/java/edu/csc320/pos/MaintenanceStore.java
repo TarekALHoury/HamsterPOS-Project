@@ -7,7 +7,7 @@ import java.util.*;
 public final class MaintenanceStore {
     public record Account(int id,String name,String role,boolean active) {}
     public record Floor(String name,int tables) {}
-    public record Table(int id,String floor,String name,int seats,boolean occupied,String shape,Integer x,Integer y) {}
+    public record Table(int id,String floor,String name,int seats,boolean occupied,Integer x,Integer y) {}
     public record Reason(int id,String text) {}
     public record UserSales(String user,int sales,double total) { public double average(){return sales==0?0:total/sales;} }
     public record VoidEntry(String when,String user,String type,String item,Double amount,String details) {}
@@ -44,24 +44,23 @@ public final class MaintenanceStore {
     }
 
     public List<Table> tables(){
-        return query("SELECT id,floor,name,seats,occupied,shape,pos_x,pos_y FROM dining_tables WHERE active=1 ORDER BY floor,id",r->{
-            int x=r.getInt(7);boolean unplaced=r.wasNull();int y=r.getInt(8);unplaced|=r.wasNull();
-            return new Table(r.getInt(1),r.getString(2),r.getString(3),r.getInt(4),r.getBoolean(5),r.getString(6),unplaced?null:x,unplaced?null:y);
+        return query("SELECT id,floor,name,seats,occupied,pos_x,pos_y FROM dining_tables WHERE active=1 ORDER BY floor,CAST(replace(name,'Table ','') AS INTEGER),id",r->{
+            int x=r.getInt(6);boolean unplaced=r.wasNull();int y=r.getInt(7);unplaced|=r.wasNull();
+            return new Table(r.getInt(1),r.getString(2),r.getString(3),r.getInt(4),r.getBoolean(5),unplaced?null:x,unplaced?null:y);
         });
     }
     /** Creates the table when id is 0; moving it to another floor clears its position. */
-    public void saveTable(int id,String floor,String name,int seats,String shape){
+    public void saveTable(int id,String floor,String name,int seats){
         if(floor==null||floor.isBlank())throw new IllegalArgumentException("Choose a floor.");
         String table=required(name,"Table name");
         if(seats<1)throw new IllegalArgumentException("Seats must be at least 1.");
-        if(!FloorLayout.SHAPES.contains(shape))throw new IllegalArgumentException("Choose a shape.");
         if(number("SELECT COUNT(*) FROM dining_tables WHERE active=1 AND floor=? AND lower(name)=lower(?) AND id<>?",floor,table,id)>0)throw new IllegalArgumentException("That floor already has a table with this name.");
-        if(id==0)update("INSERT INTO dining_tables(floor,name,seats,shape) VALUES(?,?,?,?)",floor,table,seats,shape);
-        else update("UPDATE dining_tables SET pos_x=CASE WHEN floor=? THEN pos_x END,pos_y=CASE WHEN floor=? THEN pos_y END,floor=?,name=?,seats=?,shape=? WHERE id=?",floor,floor,floor,table,seats,shape,id);
+        if(id==0)update("INSERT INTO dining_tables(floor,name,seats) VALUES(?,?,?)",floor,table,seats);
+        else update("UPDATE dining_tables SET pos_x=CASE WHEN floor=? THEN pos_x END,pos_y=CASE WHEN floor=? THEN pos_y END,floor=?,name=?,seats=? WHERE id=?",floor,floor,floor,table,seats,id);
     }
-    public void addTables(String floor,int count,int seats,String shape,int firstNumber){
+    public void addTables(String floor,int count,int seats,int firstNumber){
         if(count<1||count>50)throw new IllegalArgumentException("Add between 1 and 50 tables at a time.");
-        transaction(()->{for(int i=0;i<count;i++)saveTable(0,floor,"Table "+(firstNumber+i),seats,shape);});
+        transaction(()->{for(int i=0;i<count;i++)saveTable(0,floor,"Table "+(firstNumber+i),seats);});
     }
     public void setPosition(int id,Integer x,Integer y){update("UPDATE dining_tables SET pos_x=?,pos_y=? WHERE id=?",x,y,id);}
     /** Hidden rather than removed, so old tickets still show the table name. */

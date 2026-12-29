@@ -32,7 +32,7 @@ public class TablesPage {
         Button fast=nav("FAST SALES",false);fast.setGraphic(icon("M14 2 L4 14 H11 L10 22 L20 10 H13 Z",Color.web("#333333")));fast.setOnAction(e->{app.startOrder(null);app.showSales();});
         HBox topNav=new HBox(12,floors,fast);topNav.getChildren().forEach(n->HBox.setHgrow(n,Priority.ALWAYS));
         HBox controls=new HBox(floorButtons);controls.setAlignment(Pos.CENTER_LEFT);
-        StackPane holder=new StackPane(plan);holder.setAlignment(Pos.TOP_CENTER);holder.setPadding(new Insets(4));
+        StackPane holder=new StackPane(plan);holder.setAlignment(Pos.TOP_LEFT);
         ScrollPane scroll=new ScrollPane(holder);scroll.setFitToWidth(true);
         VBox body=new VBox(18,topNav,controls,scroll);body.setPadding(new Insets(18));VBox.setVgrow(scroll,Priority.ALWAYS);
         loadTables();return ScreenUtil.shell(app,"Tables",body);
@@ -49,7 +49,7 @@ public class TablesPage {
 
     private Button nav(String text,boolean selected){Button button=new Button(text);button.getStyleClass().add(selected?"top-nav-selected":"top-nav-button");button.setGraphicTextGap(10);button.setMaxWidth(Double.MAX_VALUE);ScreenUtil.addSubtleHover(button);return button;}
 
-    private Node icon(String path,Color color){SVGPath shape=new SVGPath();shape.setContent(path);shape.setFill(Color.TRANSPARENT);shape.setStroke(color);shape.setStrokeWidth(2);shape.setStrokeLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);StackPane frame=new StackPane(shape);frame.setMinSize(24,24);frame.setPrefSize(24,24);frame.setMaxSize(24,24);return frame;}
+    private static Node icon(String path,Color color){SVGPath shape=new SVGPath();shape.setContent(path);shape.setFill(Color.TRANSPARENT);shape.setStroke(color);shape.setStrokeWidth(2);shape.setStrokeLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);StackPane frame=new StackPane(shape);frame.setMinSize(24,24);frame.setPrefSize(24,24);frame.setMaxSize(24,24);return frame;}
 
     /** Tables sit where Maintenance placed them. */
     private void loadTables(){
@@ -59,19 +59,23 @@ public class TablesPage {
         java.util.Map<Integer,DiningTable> current=new java.util.HashMap<>();app.db().tables(selectedFloor).forEach(t->current.put(t.id(),t));
         double right=0,bottom=0;
         for(var placed:layout){
-            DiningTable table=current.get(placed.id());var spot=spots.get(placed.id());
-            Label name=new Label(table.name());name.getStyleClass().add("table-name");
-            Label seats=new Label(table.seats()+" seats");seats.setGraphic(icon("M16 7 A4 4 0 1 0 8 7 A4 4 0 1 0 16 7 M4 22 V20 C4 12 20 12 20 20 V22",table.occupied()?Color.WHITE:Color.web("#333333")));seats.setGraphicTextGap(7);
-            Label state=new Label(table.occupied()?"Open order #"+table.openOrderId():"Available");state.getStyleClass().add("table-state");
-            VBox card=new VBox(4,name,seats,state);card.setAlignment(Pos.CENTER);card.setUserData(table);
-            double width=FloorLayout.width(placed.shape())*FloorLayout.CELL,height=FloorLayout.height(placed.shape())*FloorLayout.CELL;
-            card.setMinSize(width,height);card.setPrefSize(width,height);card.setMaxSize(width,height);card.relocate(spot.x()*FloorLayout.CELL,spot.y()*FloorLayout.CELL);
-            card.getStyleClass().addAll("table-card",table.occupied()?"table-card-occupied":"table-card-available");
-            if("ROUND".equals(placed.shape()))card.getStyleClass().add("table-round");
+            var spot=spots.get(placed.id());
+            VBox card=card(current.get(placed.id()));card.relocate(spot.x(),spot.y());
             addTableHoverAnimation(card);plan.getChildren().add(card);
-            right=Math.max(right,spot.x()*FloorLayout.CELL+width);bottom=Math.max(bottom,spot.y()*FloorLayout.CELL+height);
+            right=Math.max(right,spot.x()+FloorLayout.WIDTH);bottom=Math.max(bottom,spot.y()+FloorLayout.HEIGHT);
         }
-        plan.setMinSize(right+FloorLayout.CELL,bottom+FloorLayout.CELL);plan.setMaxSize(right+FloorLayout.CELL,bottom+FloorLayout.CELL);
+        plan.setMinSize(right+FloorLayout.PADDING,bottom+FloorLayout.PADDING);plan.setMaxSize(right+FloorLayout.PADDING,bottom+FloorLayout.PADDING);
+    }
+
+    /** The table card used here and in the floor plan editor. */
+    static VBox card(DiningTable table){
+        Label name=new Label(table.name());name.getStyleClass().add("table-name");
+        Label seats=new Label(table.seats()+" seats");seats.setGraphic(icon("M16 7 A4 4 0 1 0 8 7 A4 4 0 1 0 16 7 M4 22 V20 C4 12 20 12 20 20 V22",table.occupied()?Color.WHITE:Color.web("#333333")));seats.setGraphicTextGap(7);
+        Label state=new Label(table.occupied()?"Open order #"+table.openOrderId():"Available");
+        VBox card=new VBox(9,name,seats,state);card.setAlignment(Pos.CENTER);card.setUserData(table);
+        card.setMinSize(FloorLayout.WIDTH,FloorLayout.HEIGHT);card.setPrefSize(FloorLayout.WIDTH,FloorLayout.HEIGHT);card.setMaxSize(FloorLayout.WIDTH,FloorLayout.HEIGHT);card.resize(FloorLayout.WIDTH,FloorLayout.HEIGHT);
+        card.getStyleClass().addAll("table-card",table.occupied()?"table-card-occupied":"table-card-available");
+        return card;
     }
 
     /** Installs one reusable animation set per card; no animation is allocated while hovering. */
