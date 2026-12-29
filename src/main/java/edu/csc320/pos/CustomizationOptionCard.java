@@ -12,6 +12,7 @@ public final class CustomizationOptionCard extends ToggleButton {
         StackPane face=new StackPane(title,amount);StackPane.setAlignment(amount,Pos.BOTTOM_RIGHT);
         face.setPrefSize(250,128);face.setMinSize(190,110);
         setGraphic(face);setPrefSize(280,154);setMinSize(220,140);
+        face.prefWidthProperty().bind(widthProperty().subtract(26));face.setMinWidth(0);
         getStyleClass().add("custom-option");setAccessibleText(name+" "+price);
     }
 }

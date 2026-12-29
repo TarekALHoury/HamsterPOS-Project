@@ -19,11 +19,13 @@ public class ProductClickCheck {
                 Node cart=root.lookup(".sales-cart");
                 click(root,with.name());
                 if(root.lookup(".custom-panel")==null)throw new AssertionError("Customization did not open");
+                if(root.lookup(".modal-overlay")!=null||root.lookup(".product-card")!=null)throw new AssertionError("Customization must replace the product area without an overlay");
                 if(root.lookup(".sales-cart")!=cart||!app.cart().isEmpty())throw new AssertionError("Opening customization changed cart");
                 root.lookupAll(".button").stream().filter(n->n instanceof javafx.scene.control.Button b&&b.getText().equals("Cancel"))
                     .map(n->(javafx.scene.control.Button)n).findFirst().orElseThrow().fire();
                 click(root,without.name());
                 if(app.cart().size()!=1||app.cart().getFirst().product().id()!=without.id())throw new AssertionError("Plain product not added");
+                if(root.lookup(".sales-cart")!=cart)throw new AssertionError("Cart was replaced");
                 app.stop();stage.close();
                 System.out.println("PASS: add-on product opens customization; plain product adds to existing cart");
                 Platform.exit();

@@ -14,12 +14,9 @@ public class ProductOptionsPage {
     private final Set<String> required=new HashSet<>();private final Button add=ScreenUtil.primary("Add to cart");
     public ProductOptionsPage(AppState app,Product product,List<AddOn> options){this.app=app;this.product=product;this.options=options;dismiss=()->app.showSales();added=()->app.showSales();}
     private Runnable dismiss,added;
-    public void show(StackPane host,Runnable onAdded){
-        StackPane overlay=new StackPane();overlay.getStyleClass().add("modal-overlay");
-        dismiss=()->host.getChildren().remove(overlay);added=()->{dismiss.run();onAdded.run();};
-        Region panel=(Region)view();panel.setMinSize(0,0);
-        panel.maxWidthProperty().bind(host.widthProperty().subtract(40));panel.maxHeightProperty().bind(host.heightProperty().subtract(40));
-        overlay.setPadding(new Insets(20));overlay.getChildren().add(panel);host.getChildren().add(overlay);
+    public Parent view(Runnable onCancel,Runnable onAdded){
+        dismiss=onCancel;added=onAdded;
+        return view();
     }
     public Parent view(){VBox groups=new VBox(24);ScrollPane scroll=new ScrollPane(groups);scroll.setFitToWidth(true);scroll.getStyleClass().add("history-scroll");groups.setPadding(new Insets(20));CustomizationStore store=new CustomizationStore(app.db());
         for(String name:options.stream().map(AddOn::groupName).distinct().toList()){
@@ -29,7 +26,8 @@ public class ProductOptionsPage {
                 if(meta.single())tile.setToggleGroup(radioGroup);
                 tile.selectedProperty().addListener((o,a,b)->refresh());choices.put(option,tile::isSelected);cards.add(tile);tiles.getChildren().add(tile);
             }
-            tiles.widthProperty().addListener((o,a,b)->{int columns=Math.max(1,Math.min(5,cards.size()));double width=Math.max(160,(b.doubleValue()-(columns-1)*12)/columns);tiles.setPrefColumns(columns);tiles.setPrefTileWidth(width);});
+            tiles.setMinWidth(0);
+            tiles.widthProperty().addListener((o,a,b)->{int columns=Math.max(1,Math.min(Math.min(5,cards.size()),(int)((b.doubleValue()+12)/232)));double width=Math.floor(Math.max(1,(b.doubleValue()-(columns-1)*12)/columns));tiles.setPrefColumns(columns);tiles.setPrefTileWidth(width);for(var card:cards){card.setMinWidth(0);card.setPrefWidth(width);card.setMaxWidth(width);}});
             if(meta.single()&&!meta.required()){Button skip=new Button("Clear selection");skip.setOnAction(e->radioGroup.selectToggle(null));group.getChildren().add(skip);}groups.getChildren().add(group);
         }
         Button cancel=new Button("Cancel");cancel.setOnAction(e->dismiss.run());add.setOnAction(e->{if(add.isDisabled())return;CartItem item=new CartItem(product,1,selected());app.cart().add(item);try{app.db().validateStock(app.cart());app.persistCurrentTableOrder();added.run();}catch(Exception ex){app.cart().remove(item);ScreenUtil.error(ex.getMessage());}});HBox actions=new HBox(12,cancel,add);actions.setPadding(new Insets(16));actions.getStyleClass().add("custom-footer");for(Button button:List.of(cancel,add)){button.setMinHeight(54);button.setMaxWidth(Double.MAX_VALUE);HBox.setHgrow(button,Priority.ALWAYS);}
@@ -37,7 +35,7 @@ public class ProductOptionsPage {
         Region headerGap=new Region();HBox.setHgrow(headerGap,Priority.ALWAYS);
         HBox header=new HBox(16,new VBox(4,ScreenUtil.heading(product.name()),new Label("Unit price: "+app.primaryMoney(product.price()))),headerGap,close);header.setPadding(new Insets(18));header.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         BorderPane panel=new BorderPane(scroll);panel.setTop(header);panel.setBottom(actions);panel.getStyleClass().add("custom-panel");
-        panel.setPrefSize(1400,850);refresh();return panel;
+        panel.setMinSize(0,0);refresh();return panel;
     }
     private List<AddOn> selected(){return choices.entrySet().stream().filter(e->e.getValue().getAsBoolean()).map(Map.Entry::getKey).toList();}
     private void refresh(){List<AddOn> selected=selected();add.setDisable(required.stream().anyMatch(g->selected.stream().noneMatch(a->a.groupName().equals(g))));add.setText("Add to cart · "+app.primaryMoney(product.price()+selected.stream().mapToDouble(AddOn::price).sum()));}
