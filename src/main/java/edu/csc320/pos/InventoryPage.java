@@ -47,7 +47,8 @@ public class InventoryPage {
         lines.setPlaceholder(new Label("Click a product below to add it to this ticket"));
         totals.setWrapText(true);totals.getStyleClass().add("inventory-totals");
         Label heading=ScreenUtil.heading("Inventory ticket"),help=new Label("Double-click quantity or unit price to edit · Prices in USD");help.getStyleClass().add("hint");
-        VBox middle=new VBox(8,heading,help,lines,totals);middle.setMinWidth(340);HBox.setHgrow(middle,Priority.ALWAYS);VBox.setVgrow(lines,Priority.ALWAYS);
+        // The form column sets the row height; the table stretches to end level with it.
+        lines.setMinSize(340,0);lines.setPrefHeight(0);HBox.setHgrow(lines,Priority.ALWAYS);
         Button deleteLine=new Button("Delete Line"),deleteTicket=new Button("Delete Ticket"),hold=new Button("Hold Ticket"),tickets=new Button("Ticket List"),history=new Button("Show History"),settle=ScreenUtil.primary("Settle");
         deleteLine.setOnAction(e->{CartItem selected=lines.getSelectionModel().getSelectedItem();if(selected!=null){ticket.lines.remove(selected);refreshTicket();}});
         deleteTicket.setOnAction(e->ScreenUtil.confirmInApp("Delete ticket?","Remove this inventory ticket and its discounts? Stock will not change.","Delete",()->attempt(()->{if(ticket.id!=0)store.delete(ticket.id);reset();})));
@@ -57,18 +58,16 @@ public class InventoryPage {
         VBox actions=new VBox(8,deleteLine,deleteTicket,hold,tickets,history,discount,settle);actions.setPrefWidth(145);actions.setMinWidth(130);
         deleteLine.getStyleClass().add("inventory-destructive");deleteTicket.getStyleClass().add("inventory-destructive");
         for(javafx.scene.Node node:actions.getChildren()){Button b=(Button)node;b.setMaxWidth(Double.MAX_VALUE);b.setMinHeight(38);ScreenUtil.addSubtleHover(b);}
-        HBox top=new HBox(14,details,middle,actions);top.setMinHeight(Region.USE_PREF_SIZE);top.setMaxHeight(Region.USE_PREF_SIZE);
+        HBox top=new HBox(14,details,lines,actions);top.setMinHeight(Region.USE_PREF_SIZE);top.setMaxHeight(Region.USE_PREF_SIZE);
+        VBox ticketArea=new VBox(8,heading,help,top,totals);
         search.setPromptText("Search products or barcode…");search.setId("inventory-search");HBox.setHgrow(search,Priority.ALWAYS);
         category.getItems().add(new Category(0,"All Categories",true));category.getItems().addAll(app.db().categories(false));category.getSelectionModel().selectFirst();category.setPrefWidth(230);category.getItems().forEach(c->categoryNames.put(c.id(),c.name()));
         search.textProperty().addListener((o,a,b)->loadProducts());category.setOnAction(e->loadProducts());
         products.setId("inventory-products");products.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);products.setPrefHeight(300);products.setMinHeight(240);VBox.setVgrow(products,Priority.ALWAYS);
         products.getColumns().addAll(column("Barcode",ProductDetails::barcode),column("Product Name",ProductDetails::name),column("Category",p->categoryNames.getOrDefault(p.categoryId(),"")),column("Stock",p->Integer.toString(quantities.getOrDefault(p.id(),0))),column("Buy Price",p->app.primaryMoney(p.costPrice())),column("Sell Price",p->app.primaryMoney(p.price())));
         products.setRowFactory(table->{TableRow<ProductDetails> row=new TableRow<>();row.setOnMouseClicked(e->{if(!row.isEmpty()&&e.getButton()==javafx.scene.input.MouseButton.PRIMARY)add(row.getItem());});return row;});
-        VBox body=new VBox(14,new StockPage(app).managementButtons(),top,new Separator(),new HBox(12,search,category),products);body.setPadding(new Insets(18));body.getStyleClass().add("inventory-page");
+        VBox body=new VBox(14,new StockPage(app).managementButtons(),ticketArea,new Separator(),new HBox(12,search,category),products);body.setPadding(new Insets(18));body.getStyleClass().add("inventory-page");
         ScrollPane responsive=new ScrollPane(body);responsive.setFitToWidth(true);responsive.setFitToHeight(true);
-        // Keep the ticket compact and give additional window height to the product catalog.
-        top.prefHeightProperty().bind(javafx.beans.binding.Bindings.createDoubleBinding(
-            ()->Math.max(345,responsive.getViewportBounds().getHeight()*.40),responsive.viewportBoundsProperty()));
         reset();
         return SectionNavigation.stock(app,"Inventory",responsive);
     }

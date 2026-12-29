@@ -77,7 +77,7 @@
 .wizard-step { -fx-background-radius: 50; -fx-background-color: #dedbe4; -fx-min-width: 32; -fx-min-height: 32; -fx-alignment: center; }
 .wizard-step.active { -fx-background-color: #9b24f5; -fx-text-fill: white; }
 .wizard-step.complete { -fx-background-color: #49a35a; -fx-text-fill: white; }
-.inventory-details { -fx-padding: 4 5 0 0; }
+.inventory-details { -fx-padding: 0 5 0 0; }
 .inventory-page .date-picker { -fx-padding: 0; -fx-pref-height: 40; }
 .inventory-page .date-picker > .text-field { -fx-padding: 8; -fx-background-insets: 0; -fx-border-width: 0; }
 .inventory-totals { -fx-font-weight: bold; -fx-font-size: 13px; -fx-padding: 8 0; }
