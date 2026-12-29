@@ -12,8 +12,8 @@ public class ProductOptionsPage {
     private final AppState app;private final Product product;private final List<AddOn> options;
     private final Map<AddOn,BooleanSupplier> choices=new LinkedHashMap<>();
     private final Set<String> required=new HashSet<>();private final Button add=ScreenUtil.primary("Add to cart");
-    public ProductOptionsPage(AppState app,Product product,List<AddOn> options){this.app=app;this.product=product;this.options=options;}
-    private Runnable dismiss=()->app.showSales(),added=()->app.showSales();
+    public ProductOptionsPage(AppState app,Product product,List<AddOn> options){this.app=app;this.product=product;this.options=options;dismiss=()->app.showSales();added=()->app.showSales();}
+    private Runnable dismiss,added;
     public void show(StackPane host,Runnable onAdded){
         StackPane overlay=new StackPane();overlay.getStyleClass().add("modal-overlay");
         dismiss=()->host.getChildren().remove(overlay);added=()->{dismiss.run();onAdded.run();};
