@@ -48,10 +48,19 @@ public class SalesPage {
             categoryBar.getChildren().add(categoryButton(c.name().toUpperCase(), c.id()));
         categoryBar.setAlignment(Pos.CENTER);
         categoryBar.getChildren().forEach(n -> HBox.setHgrow(n, Priority.ALWAYS));
-        products.setPrefColumns(6);
+        products.setPrefColumns(4);
         products.setPrefTileWidth(152);
-        products.setPrefTileHeight(168);
+        products.setPrefTileHeight(180);
         products.setPadding(new Insets(2));
+        // Stretch the cards so each row fills the whole width.
+        products.widthProperty()
+                .addListener(
+                        (o, a, width) -> {
+                            double gap = products.getHgap(), space = width.doubleValue() - 4;
+                            int columns = (int) Math.max(1, (space + gap) / (158 + gap));
+                            products.setPrefTileWidth(
+                                    Math.floor((space - gap * (columns - 1)) / columns));
+                        });
         ScrollPane productScroll = new ScrollPane(products);
         productScroll.setFitToWidth(true);
         productScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -69,8 +78,8 @@ public class SalesPage {
         floorButton.setOnAction(e -> saveOrder(true));
         HBox bottom =
                 app.table() == null
-                        ? new HBox(0, holdButton(), retrieveButton(), backButton())
-                        : new HBox(0, send, floorButton);
+                        ? new HBox(10, holdButton(), retrieveButton(), backButton())
+                        : new HBox(10, send, floorButton);
         for (var n : bottom.getChildren()) {
             HBox.setHgrow(n, Priority.ALWAYS);
             ((Button) n).setMaxWidth(Double.MAX_VALUE);
@@ -385,8 +394,8 @@ public class SalesPage {
             Label price = new Label(money(p.price()));
             price.getStyleClass().add("product-price");
             VBox card = new VBox(5, visual, name, price);
-            card.setPrefSize(152, 164);
-            card.setMaxSize(152, 164);
+            card.setPrefSize(158, 176);
+            card.setMaxSize(Double.MAX_VALUE, 176);
             card.getStyleClass().add("product-card");
             boolean unavailable =
                     p.trackStock() && p.stock() <= 0 && !app.db().productData().canOversell(p.id());
@@ -429,8 +438,8 @@ public class SalesPage {
         }
         if (loaded != null) {
             ImageView image = new ImageView(loaded);
-            image.setFitWidth(138);
-            image.setFitHeight(91);
+            image.setFitWidth(104);
+            image.setFitHeight(104);
             image.setPreserveRatio(true);
             image.setSmooth(true);
             holder.getChildren().add(image);
@@ -512,10 +521,13 @@ public class SalesPage {
         qty.getStyleClass().add("receipt-qty");
         name.getStyleClass().add("cart-product-name");
         price.getStyleClass().add("receipt-price");
-        Region gap = new Region();
-        HBox.setHgrow(gap, Priority.ALWAYS);
-        HBox line = new HBox(9, qty, name, gap, price);
-        line.setAlignment(Pos.CENTER_LEFT);
+        // Long names wrap onto a second line; the price is never cut off.
+        name.setWrapText(true);
+        name.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(name, Priority.ALWAYS);
+        price.setMinWidth(Region.USE_PREF_SIZE);
+        HBox line = new HBox(9, qty, name, price);
+        line.setAlignment(Pos.TOP_LEFT);
         VBox options = new VBox(1);
         for (AddOn option : item.options()) {
             Label detail =
