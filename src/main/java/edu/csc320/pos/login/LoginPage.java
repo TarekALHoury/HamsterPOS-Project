@@ -40,7 +40,6 @@ public class LoginPage {
         for (int row = 0; row < 3; row++)
             for (int col = 0; col < 3; col++) keypad.add(digit(String.valueOf(n++)), col, row);
         Button del = new Button("⌫");
-        del.getStyleClass().add("delete-key");
         del.setOnAction(e -> deleteDigit());
         keypad.add(del, 0, 3);
         keypad.add(digit("0"), 1, 3);
@@ -54,9 +53,7 @@ public class LoginPage {
                 ScreenUtil.addSubtleHover(b);
             }
         }
-        Label hint = new Label("Demo PIN: 1234");
-        hint.getStyleClass().add("hint");
-        VBox center = new VBox(14, title, subtitle, indicator, keypad, hint);
+        VBox center = new VBox(14, title, subtitle, indicator, keypad);
         center.setAlignment(Pos.CENTER);
         center.setPadding(new Insets(24, 35, 30, 35));
         BorderPane root = new BorderPane();
