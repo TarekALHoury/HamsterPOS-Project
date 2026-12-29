@@ -168,6 +168,15 @@
 .discount-key { -fx-min-width: 104; -fx-min-height: 104; -fx-max-width: 104; -fx-max-height: 104; -fx-background-radius: 60; -fx-border-radius: 60; -fx-background-color: linear-gradient(to bottom right, #b26bff, #8d21f4); -fx-border-color: #441178; -fx-text-fill: white; -fx-font-size: 27px; -fx-font-weight: 800; -fx-effect: dropshadow(gaussian, rgba(25,10,40,.35), 7, 0, 0, 4); }
 .customer-dialog .list-view { -fx-min-height: 260; }
 .confirm-card { -fx-padding: 24; }
+.popup-card, .hamster-dialog { -fx-background-color: white; -fx-background-radius: 28; -fx-padding: 30; -fx-effect: dropshadow(gaussian,rgba(0,0,0,.3),24,0,0,8); }
+.popup-brand { -fx-text-fill: #9229ef; -fx-font-size: 28; -fx-font-weight: bold; }
+.popup-title { -fx-text-fill: #18191b; -fx-font-size: 27; -fx-font-weight: bold; -fx-alignment: center; }
+.popup-message, .hamster-dialog > .content.label { -fx-text-fill: #606470; -fx-font-size: 18; -fx-text-alignment: center; -fx-alignment: center; }
+.hamster-dialog > .header-panel { -fx-background-color: transparent; -fx-padding: 12 12 24 12; }
+.popup-secondary, .popup-primary, .popup-danger { -fx-min-height: 58; -fx-background-radius: 12; -fx-border-radius: 12; -fx-font-size: 20; -fx-font-weight: bold; -fx-padding: 12 24; }
+.popup-secondary { -fx-background-color: white; -fx-text-fill: #18191b; -fx-border-color: #b4b4b4; }
+.popup-primary { -fx-background-color: #9229ef; -fx-text-fill: white; -fx-border-color: #7020b0; }
+.popup-danger { -fx-background-color: linear-gradient(to bottom,#d0473f,#ae2922); -fx-text-fill: white; -fx-border-color: #702019; }
 .catalog-category { -fx-min-width: 88; -fx-min-height: 45; -fx-max-height: 45; -fx-padding: 7 9; -fx-font-size: 12px; -fx-font-weight: 800; -fx-background-color: white; -fx-border-color: #c9c7cc; -fx-border-radius: 8; -fx-background-radius: 8; -fx-effect: dropshadow(gaussian, rgba(0,0,0,.16), 0, 0, 0, 3); }
 .catalog-category-selected, .catalog-category:focused { -fx-background-color: #9b24f5; -fx-text-fill: white; -fx-border-color: #6810ab; }
 .product-card { -fx-padding: 7; -fx-background-color: #f7e2e4; -fx-background-radius: 10; -fx-effect: dropshadow(gaussian, rgba(33,24,37,.18), 7, 0, 0, 3); -fx-cursor: hand; }

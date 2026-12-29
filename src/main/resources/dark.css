@@ -65,6 +65,10 @@
 .dashboard-card { -fx-background-color: #282131; -fx-border-color: #493b55; }
 .dashboard-muted { -fx-text-fill: #b9acc7; }
 .dashboard-ring { -fx-stroke: #493b55; }
+.popup-card, .hamster-dialog { -fx-background-color: #282131; }
+.popup-title { -fx-text-fill: #f4eff8; }
+.popup-message, .hamster-dialog > .content.label { -fx-text-fill: #c9bed3; }
+.popup-secondary { -fx-background-color: #3b3046; -fx-text-fill: #f4eff8; -fx-border-color: #72617f; }
 .custom-panel { -fx-background-color: #211b29; }
 .custom-rail { -fx-background-color: #302639; }
 .custom-option { -fx-background-color: #32283e; -fx-border-color: #63516f; }

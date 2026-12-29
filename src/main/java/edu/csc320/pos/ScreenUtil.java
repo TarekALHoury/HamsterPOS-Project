@@ -65,9 +65,9 @@ public final class ScreenUtil {
         node.addEventHandler(MouseEvent.MOUSE_PRESSED,e->{if(node.isDisabled())return;enter.stop();exit.stop();press.playFromStart();});
         node.addEventHandler(MouseEvent.MOUSE_RELEASED,e->{if(node.isDisabled())return;press.stop();release.setToX(node.isHover()?1.018:1);release.setToY(node.isHover()?1.018:1);release.playFromStart();});
     }
-    public static void error(String text){new Alert(Alert.AlertType.ERROR,text,ButtonType.OK).showAndWait();}
-    public static void info(String text){new Alert(Alert.AlertType.INFORMATION,text,ButtonType.OK).showAndWait();}
-    public static boolean confirm(String text){return new Alert(Alert.AlertType.CONFIRMATION,text,ButtonType.CANCEL,ButtonType.OK).showAndWait().orElse(ButtonType.CANCEL)==ButtonType.OK;}
+    public static void error(String text){Alert d=new Alert(Alert.AlertType.ERROR,text,ButtonType.OK);styleDialog(d);d.showAndWait();}
+    public static void info(String text){Alert d=new Alert(Alert.AlertType.INFORMATION,text,ButtonType.OK);styleDialog(d);d.showAndWait();}
+    public static boolean confirm(String text){Alert d=new Alert(Alert.AlertType.CONFIRMATION,text,ButtonType.CANCEL,ButtonType.OK);styleDialog(d);return d.showAndWait().orElse(ButtonType.CANCEL)==ButtonType.OK;}
     public static void confirmInApp(String text,Runnable confirmed){
         confirmInApp("Clear cart?", "This removes every item from the cart. This can't be undone.", "Clear cart", confirmed);
     }
@@ -75,24 +75,48 @@ public final class ScreenUtil {
         StackPane host=null;for(javafx.stage.Window w:javafx.stage.Window.getWindows())if(w.isShowing()&&w.getScene()!=null&&w.getScene().getRoot() instanceof StackPane s){host=s;break;}if(host==null)return;
         StackPane overlay=new StackPane();overlay.getStyleClass().add("modal-overlay");
         Label brand=new Label("HAMSTER"),title=new Label(heading);
-        brand.setStyle("-fx-text-fill:#9229ef;-fx-font-family:'Arial';-fx-font-size:28px;-fx-font-weight:bold;");
-        title.setStyle("-fx-text-fill:#18191b;-fx-font-size:27px;-fx-font-weight:800;");
+        brand.getStyleClass().add("popup-brand");
+        title.getStyleClass().add("popup-title");title.setWrapText(true);title.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
         Label message=new Label(text);
         message.setWrapText(true);message.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);message.setAlignment(Pos.CENTER);message.setMaxWidth(Double.MAX_VALUE);
-        message.setStyle("-fx-text-fill:#606470;-fx-font-size:18px;-fx-font-weight:600;");
+        message.getStyleClass().add("popup-message");
         Button cancel=new Button("Cancel"),ok=new Button(action);
-        String common="-fx-font-size:26px;-fx-font-weight:800;-fx-background-radius:9;-fx-border-radius:9;-fx-border-width:1;";
-        cancel.setStyle(common+"-fx-background-color:white;-fx-text-fill:#18191b;-fx-border-color:#b4b4b4;-fx-effect:dropshadow(gaussian,rgba(0,0,0,.4),5,0,0,5);");
-        ok.setStyle(common+"-fx-background-color:linear-gradient(to bottom,#d0473f,#ae2922);-fx-text-fill:white;-fx-border-color:#702019;-fx-effect:dropshadow(gaussian,rgba(50,10,5,.7),4,0,0,5);");
+        cancel.getStyleClass().add("popup-secondary");
+        ok.getStyleClass().add(destructive(action+" "+heading)?"popup-danger":"popup-primary");
         for(Button button:new Button[]{cancel,ok}){button.setPrefSize(240,68);button.setMaxWidth(Double.MAX_VALUE);HBox.setHgrow(button,Priority.ALWAYS);addSubtleHover(button);}
         StackPane finalHost=host;boolean[] dismissed={false};
         cancel.setOnAction(e->{if(dismissed[0])return;dismissed[0]=true;finalHost.getChildren().remove(overlay);});
         ok.setOnAction(e->{if(dismissed[0])return;dismissed[0]=true;ok.setDisable(true);finalHost.getChildren().remove(overlay);confirmed.run();});
         HBox actions=new HBox(16,cancel,ok);actions.setAlignment(Pos.CENTER);VBox.setMargin(actions,new Insets(20,0,4,0));
-        VBox card=new VBox(20,brand,title,message,actions);card.setAlignment(Pos.CENTER);card.setPadding(new Insets(30,40,30,40));card.setMaxSize(600,Region.USE_PREF_SIZE);card.setStyle("-fx-background-color:white;-fx-background-radius:24;");
+        VBox card=new VBox(20,brand,title,message,actions);card.setAlignment(Pos.CENTER);card.setPadding(new Insets(30,40,30,40));card.setMaxSize(600,Region.USE_PREF_SIZE);card.getStyleClass().add("popup-card");card.setMinWidth(0);overlay.setPadding(new Insets(16));
         overlay.getChildren().add(card);host.getChildren().add(overlay);
     }
-    public static void styleDialog(Dialog<?> dialog){dialog.getDialogPane().getStylesheets().add(ScreenUtil.class.getResource("/style.css").toExternalForm());}
+    private static boolean destructive(String text){
+        return text.toLowerCase(java.util.Locale.ROOT).matches(".*\\b(clear|delete|remove|void|refund|irreversible)\\b.*");
+    }
+    public static void styleDialog(Dialog<?> dialog){
+        DialogPane pane=dialog.getDialogPane();pane.getStylesheets().add(ScreenUtil.class.getResource("/style.css").toExternalForm());
+        pane.getStyleClass().add("hamster-dialog");
+        for(javafx.stage.Window window:javafx.stage.Window.getWindows())if(window.isShowing()&&window.getScene()!=null){
+            if(window.getScene().getStylesheets().stream().anyMatch(url->url.endsWith("dark.css")))
+                pane.getStylesheets().add(ScreenUtil.class.getResource("/dark.css").toExternalForm());
+            break;
+        }
+        dialog.addEventHandler(DialogEvent.DIALOG_SHOWING,event->{
+            if(pane.getProperties().putIfAbsent("hamster-header",true)==null){
+                Label brand=new Label("HAMSTER");brand.getStyleClass().add("popup-brand");
+                String heading=pane.getHeaderText()!=null?pane.getHeaderText():dialog.getTitle();
+                Label title=new Label(heading);title.getStyleClass().add("popup-title");title.setWrapText(true);
+                title.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+                VBox header=new VBox(14,brand,title);header.setAlignment(Pos.CENTER);pane.setHeader(header);
+            }
+            for(ButtonType type:pane.getButtonTypes()){
+                Node button=pane.lookupButton(type);
+                boolean secondary=type.getButtonData().isCancelButton();
+                button.getStyleClass().add(secondary?"popup-secondary":destructive(type.getText()+" "+dialog.getTitle())?"popup-danger":"popup-primary");
+            }
+        });
+    }
     public static <T> Dialog<T> styledDialog(){Dialog<T> dialog=new Dialog<>();styleDialog(dialog);return dialog;}
     public static Optional<String> prompt(String title,String label,String initial){TextInputDialog d=new TextInputDialog(initial);styleDialog(d);d.setTitle(title);d.setHeaderText(null);d.setContentText(label);return d.showAndWait();}
     public static double number(String value,String label){try{return Double.parseDouble(value.trim());}catch(Exception e){throw new IllegalArgumentException(label+" must be a valid number.");}}
