@@ -60,7 +60,12 @@ public final class ScreenUtil {
         user.getStyleClass().add("cashier-name");
         if (app.user() != null) {
             h.getChildren().add(0, mainMenu(app, title));
-            h.getChildren().add(user);
+            // The role sits under the name, in a darker shade of the same color.
+            Label role = new Label(app.user().role());
+            role.getStyleClass().add("cashier-role");
+            VBox signedIn = new VBox(1, user, role);
+            signedIn.setAlignment(Pos.CENTER_RIGHT);
+            h.getChildren().add(signedIn);
         }
         return h;
     }
