@@ -502,6 +502,7 @@
 .date-picker.report-range-date > .arrow-button { -fx-padding: 10 12; }
 .date-picker.report-range-date:focused { -fx-border-color: #9229ef; }
 .report-date-filter.transactions-date { -fx-padding: 5 10; -fx-font-size: 12; }
+.report-date-filter.dashboard-date { -fx-padding: 3 6; -fx-font-size: 13; -fx-background-radius: 9; }
 .transactions-table-header { -fx-background-color: #f4effa; -fx-font-weight: bold; }
 .transactions-table-row { -fx-background-color: white; -fx-border-color: transparent transparent #e5dfec transparent; -fx-min-height: 58; }
 .transactions-details { -fx-background-color: #faf7fe; -fx-border-color: transparent transparent #e5dfec transparent; }

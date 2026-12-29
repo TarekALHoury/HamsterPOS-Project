@@ -25,15 +25,15 @@ public class DashboardPage {
     private Parent content(){
         String day=period.start().toString();
         String paid="status='COMPLETED' AND "+period.sql("completed_at");
-        VBox body=new VBox(16);body.setPadding(new Insets(18));body.getStyleClass().add("dashboard");
+        VBox body=new VBox(12);body.setPadding(new Insets(10,18,18,18));body.getStyleClass().add("dashboard");
         ScrollPane scroll=new ScrollPane(body);scroll.setFitToWidth(true);scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);scroll.getStyleClass().add("history-scroll");
         ReportDateFilter filter=new ReportDateFilter(selection,period,chosen->{
             period=chosen.period();selection=chosen.getText();host.getChildren().setAll(content());
         });
-        Region spacer=new Region();HBox.setHgrow(spacer,Priority.ALWAYS);
-        HBox heading=new HBox(12,ScreenUtil.heading("Dashboard"),spacer,filter);
+        filter.getStyleClass().add("dashboard-date");
+        HBox heading=new HBox(12,filter,muted(period.label()));
         heading.setAlignment(Pos.CENTER_LEFT);
-        body.getChildren().addAll(heading,muted(selection+" · "+period.label()));
+        body.getChildren().add(heading);
         try{
             double sales=scalar("SELECT COALESCE(SUM(total),0) FROM orders WHERE "+paid);
             String today=period.sql("COALESCE(completed_at,created_at)");
