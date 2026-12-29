@@ -18,6 +18,7 @@ public final class TransactionsPage {
     private final FlowPane cards=new FlowPane(12,12);
     private final Label dates=new Label();
     private final TextField search=new TextField();
+    private Runnable pinHeader=()->{};
     private ReportDateFilter.Period period=ReportDateFilter.preset("Today",LocalDate.now());
     public TransactionsPage(AppState app){this.app=app;store=new TransactionsStore(app.db().connection());}
     public Parent view(){
@@ -27,7 +28,7 @@ public final class TransactionsPage {
         FlowPane filters=new FlowPane(12,10,search,date,dates);filters.setRowValignment(VPos.CENTER);
         ScrollPane tableScroll=new ScrollPane(table);
         tableScroll.setFitToWidth(true);tableScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.ALWAYS);
-        tableScroll.setMinWidth(0);tableScroll.setPrefViewportHeight(480);
+        tableScroll.setMinWidth(0);
         tableScroll.getStyleClass().add("history-scroll");
         dates.getStyleClass().add("dashboard-muted");
         VBox body=new VBox(12,filters,cards,tableScroll);
@@ -35,6 +36,18 @@ public final class TransactionsPage {
         table.setMinWidth(1720);
         cards.prefWrapLengthProperty().bind(body.widthProperty().subtract(36));
         ScrollPane scroll=new ScrollPane(body);scroll.setFitToWidth(true);scroll.getStyleClass().add("history-scroll");
+        // Only the page scrolls vertically; the column titles stay at the top once the table reaches it.
+        pinHeader=()->{
+            if(table.getChildren().isEmpty())return;
+            var header=(Region)table.getChildren().getFirst();
+            double scrolled=Math.max(0,body.getHeight()-scroll.getViewportBounds().getHeight())*scroll.getVvalue();
+            double past=scrolled-tableScroll.getBoundsInParent().getMinY();
+            header.setTranslateY(Math.max(0,Math.min(past,table.getHeight()-header.getHeight())));
+        };
+        scroll.vvalueProperty().addListener((o,a,b)->pinHeader.run());
+        scroll.viewportBoundsProperty().addListener((o,a,b)->pinHeader.run());
+        body.heightProperty().addListener((o,a,b)->pinHeader.run());
+        tableScroll.boundsInParentProperty().addListener((o,a,b)->pinHeader.run());
         search.textProperty().addListener((o,a,b)->refresh());
         refresh();return scroll;
     }
@@ -63,6 +76,7 @@ public final class TransactionsPage {
     private HBox cells(String[] values,boolean header){
         HBox line=new HBox();line.setAlignment(Pos.CENTER_LEFT);
         line.getStyleClass().add(header?"transactions-table-header":"transactions-table-row");
+        if(header)line.setViewOrder(-1);
         for(int i=0;i<values.length;i++){
             Label label=new Label(values[i]);label.setWrapText(true);
             if(!header&&(i==1||i==2||i==6))label.getStyleClass().add("transactions-badge");
@@ -74,6 +88,7 @@ public final class TransactionsPage {
     }
     private void renderRows(java.util.List<Row> rows){
         table.getChildren().setAll(cells(new String[]{"Date ↓","Type","Status","Number","Customer","Staff","Payment","Items","Net","Tax","Gross","Total"},true));
+        javafx.application.Platform.runLater(pinHeader);
         if(rows.isEmpty()){table.getChildren().add(muted("No transactions match these filters."));return;}
         for(Row row:rows){
             var sale=row.sale();
