@@ -1,28 +1,41 @@
-# Hamster Restaurant POS
+# Hamster POS
 
-A CSC320 JavaFX course project with SQLite persistence. The UI and all controls are created programmatically; CSS provides the visual theme.
+Hamster POS is a point-of-sale desktop app for restaurants, built as a CSC320 university project. It covers a restaurant's daily work in one place: taking orders, getting paid, keeping track of stock and seeing how the business is doing.
 
-## Run
+## What it is built for
 
-Requirements: JDK 25+ and Maven.
+It is made for the people who run a restaurant:
 
-```bash
-mvn clean javafx:run
-```
+- **Cashiers** open tables, take orders, send them and collect payment.
+- **Admins** manage the menu, the stock, the floor plan and the users, and read the reports.
 
-The database is created at `data/restaurant-pos.db` on first launch.
+Everyone signs in with a PIN, and each role only sees the screens it is allowed to open.
 
-## Demo login
+## What it does
 
-- User: **Demo Cashier** (Admin role)
-- PIN: **1234**
+**Selling**
+- Table service with floors, where a table turns red once its order is sent
+- Fast sales without a table, which can be put on hold and retrieved later
+- Product options and add-ons, discounts and saved customers
+- Payment by cash or card, in US dollars or Lebanese pounds
 
-The PIN is never stored as plain text. It is salted and hashed with PBKDF2-HMAC-SHA256. All names and sales data are fictitious.
+**After the sale**
+- Order history with corrections, refunds and voids
+- Closing the cash register and a summary per user
 
-## Reset sample data
+**Stock**
+- Categories, products and option groups
+- Purchases, returns and transfers between stock locations
 
-Close the program and delete `data/restaurant-pos.db`, then launch again.
+**Reports**
+- A dashboard, profit per product, all transactions and current stock
 
-## Finding your way around the code
+**Setup**
+- Business settings, users and roles, cancel reasons
+- A floor plan where tables are arranged by dragging them
 
-See [CODE_GUIDE.md](CODE_GUIDE.md).
+## How it is built
+
+Java with JavaFX for the screens, SQLite for the data and Maven to build it. All data is stored locally on the computer, so the app works without an internet connection.
+
+To find your way around the code, see [CODE_GUIDE.md](CODE_GUIDE.md).
