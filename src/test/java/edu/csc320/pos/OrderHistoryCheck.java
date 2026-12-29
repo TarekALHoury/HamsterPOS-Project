@@ -41,7 +41,7 @@ public class OrderHistoryCheck {
             layout();expect(5);check(cards().getChildren().get(0).getId().equals("order-card-"+paid),"Newest first, not highest id");
             dates().setValue("Today");expect(1);dates().setValue("Yesterday");expect(1);dates().setValue("Last 7 Days");expect(2);dates().setValue("Last 30 Days");expect(4);
             dates().setValue("Custom Date Range");((DatePicker)root.lookup("#history-from")).setValue(LocalDate.now().minusDays(10));((DatePicker)root.lookup("#history-to")).setValue(LocalDate.now().minusDays(1));expect(2);
-            ((DatePicker)root.lookup("#history-from")).setValue(LocalDate.now().plusDays(1));check(labels().contains("start date must"),"Invalid date feedback");
+            ((DatePicker)root.lookup("#history-from")).setValue(LocalDate.now().plusDays(1));check(labels().contains("start date must"),"Invalid date feedback");button("OK").fire();
             dates().setValue("All Time");search().setText("History Customer 29");expect(1);search().setText("#"+paid);expect(1);search().setText("Main Floor");expect(4);search().setText("Fast Sale");expect(1);search().clear();
             mode("Table view").fire();TableView<?> t=(TableView<?>)root.lookup("#history-table");check(t.getItems().size()==5,"Table shares results");search().setText("History Customer 29");check(t.getItems().size()==1,"Table search");search().clear();layout();
             TableRow<?> row=(TableRow<?>)t.lookupAll(".table-row-cell").stream().filter(n->n instanceof TableRow<?> r&&!r.isEmpty()).findFirst().orElseThrow();

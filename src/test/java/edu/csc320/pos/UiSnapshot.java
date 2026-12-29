@@ -59,7 +59,7 @@ public class UiSnapshot {
         login.fireEvent(key("",KeyCode.BACK_SPACE));if(!indicator.getText().equals("● ● ●"))throw new IllegalStateException("Backspace did not remove a PIN dot");
         while(!indicator.getText().isEmpty())login.fireEvent(key("",KeyCode.BACK_SPACE));
         for(char digit:"1111".toCharArray())login.fireEvent(key(String.valueOf(digit),KeyCode.getKeyCode(String.valueOf(digit))));login.fireEvent(key("\r",KeyCode.ENTER));
-        Label error=(Label)root.lookup(".error-label");if(error==null||!error.getText().contains("Incorrect PIN")||!indicator.getText().isEmpty())throw new IllegalStateException("Incorrect PIN feedback/reset failed");
+        Label error=(Label)root.lookup(".popup-message");if(error==null||!error.getText().contains("try again")||!indicator.getText().isEmpty())throw new IllegalStateException("Incorrect PIN feedback/reset failed");((Button)root.lookup(".popup-primary")).fire();
         for(char digit:"1234".toCharArray())login.fireEvent(key(String.valueOf(digit),KeyCode.getKeyCode(String.valueOf(digit))));login.fireEvent(key("\r",KeyCode.ENTER));
         Parent tables=stage.getScene().getRoot();if(!stage.getTitle().equals("Hamster — Tables")||tables.lookup(".table-card")==null||tables.lookup(".header-clock")==null)throw new IllegalStateException("Correct PIN/table navigation/header failed");
         write(tables.snapshot(null,null),"target/tables-shared-header.png");

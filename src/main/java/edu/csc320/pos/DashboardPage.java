@@ -68,7 +68,7 @@ public class DashboardPage {
             var recent=app.db().sales("").stream().filter(s->period.contains(s.time().toLocalDate())).sorted(Comparator.comparing(Models.SaleSummary::time).reversed()).limit(8).toList();
             if(recent.isEmpty())transactions.getChildren().add(muted("No transactions in this period."));
             for(var sale:recent){Button row=new Button(sale.time().format(DateTimeFormatter.ofPattern("MMM d, yyyy HH:mm"))+"   Ticket #"+sale.id()+"   "+(sale.customer().isBlank()?"Walk-in":sale.customer())+"   ·   "+app.primaryMoney(sale.total())+"   ·   "+sale.status());row.setWrapText(true);row.setAlignment(Pos.CENTER_LEFT);row.setMaxWidth(Double.MAX_VALUE);row.setOnAction(e->new EditSalesPage(app).showReceiptOn(sale,(StackPane)body.getScene().getRoot()));transactions.getChildren().add(row);}body.getChildren().add(transactions);
-        }catch(Exception ex){body.getChildren().add(new Label("Could not load Dashboard: "+ex.getMessage()));}
+        }catch(Exception ex){ScreenUtil.error("Could not load Dashboard",ex.getMessage());}
         return scroll;
     }
     private Label muted(String text){Label label=new Label(text);label.setWrapText(true);label.getStyleClass().add("dashboard-muted");return label;}

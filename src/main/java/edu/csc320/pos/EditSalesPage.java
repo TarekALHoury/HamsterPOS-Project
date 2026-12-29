@@ -27,7 +27,8 @@ public class EditSalesPage {
     private final TextField search=new TextField();
     private final ComboBox<String> dateFilter=new ComboBox<>();
     private final DatePicker from=new DatePicker(LocalDate.now().minusDays(6)),to=new DatePicker(LocalDate.now());
-    private final Label count=new Label(),dateError=new Label();
+    private final Label count=new Label();
+    private String dateError="";
     private final TilePane cards=new TilePane(16,16);
     private final TableView<SaleSummary> table=new TableView<>();
     private final StackPane results=new StackPane();
@@ -52,7 +53,6 @@ public class EditSalesPage {
         dateFilter.prefWidthProperty().bind(toolbar.widthProperty().multiply(.2));
         from.setId("history-from");to.setId("history-to");
         HBox custom=new HBox(10,new Label("From"),from,new Label("To"),to);custom.setAlignment(Pos.CENTER_LEFT);custom.visibleProperty().bind(dateFilter.valueProperty().isEqualTo("Custom Date Range"));custom.managedProperty().bind(custom.visibleProperty());
-        dateError.getStyleClass().add("error-label");dateError.managedProperty().bind(dateError.textProperty().isNotEmpty());dateError.visibleProperty().bind(dateError.managedProperty());
         cards.setId("history-cards");cards.setPadding(new Insets(8));cards.setAlignment(Pos.TOP_LEFT);cards.setTileAlignment(Pos.TOP_LEFT);cards.setPrefTileHeight(220);
         gridScroll=new ScrollPane(cards);gridScroll.setFitToWidth(true);gridScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);gridScroll.getStyleClass().add("history-scroll");
         cards.prefTileWidthProperty().bind(Bindings.createDoubleBinding(()->{
@@ -62,34 +62,35 @@ public class EditSalesPage {
             return Math.max(1,Math.floor((usable-(columns-1)*16)/columns));
         },gridScroll.viewportBoundsProperty()));
         buildTable();count.getStyleClass().add("history-muted");
-        VBox body=new VBox(12,toolbar,custom,dateError,count,results);body.setPadding(new Insets(18));body.getStyleClass().add("history-page");VBox.setVgrow(results,Priority.ALWAYS);
+        VBox body=new VBox(12,toolbar,custom,count,results);body.setPadding(new Insets(18));body.getStyleClass().add("history-page");VBox.setVgrow(results,Priority.ALWAYS);
         search.textProperty().addListener((o,a,b)->filter());dateFilter.setOnAction(e->filter());from.valueProperty().addListener((o,a,b)->filter());to.valueProperty().addListener((o,a,b)->filter());
         load();return ScreenUtil.shell(app,"Order History",body);
     }
 
     private ToggleButton toggle(String title,String path){ToggleButton button=new ToggleButton("",icon(path));button.getStyleClass().add("history-view-toggle");button.setAccessibleText(title);button.setTooltip(new Tooltip(title));return button;}
     private Node icon(String path){SVGPath svg=new SVGPath();svg.setContent(path);svg.getStyleClass().add("history-icon");StackPane frame=new StackPane(svg);frame.setMinSize(22,22);frame.setPrefSize(22,22);frame.setMaxSize(22,22);frame.setMouseTransparent(true);return frame;}
-    private void load(){try{orders.clear();orders.addAll(app.db().sales(""));orders.sort(Comparator.comparing(SaleSummary::time).reversed().thenComparing(Comparator.comparingInt(SaleSummary::id).reversed()));filter();}catch(Exception ex){ScreenUtil.error("Could not load order history: "+ex.getMessage());}}
+    private void load(){try{orders.clear();orders.addAll(app.db().sales(""));orders.sort(Comparator.comparing(SaleSummary::time).reversed().thenComparing(Comparator.comparingInt(SaleSummary::id).reversed()));filter();}catch(Exception ex){ScreenUtil.error("Order history unavailable","Could not load order history: "+ex.getMessage());}}
     private void filter(){
         if(gridScroll==null)return;
-        LocalDate today=LocalDate.now(),start=null,end=null;dateError.setText("");
+        LocalDate today=LocalDate.now(),start=null,end=null;String previousError=dateError;dateError="";
         switch(dateFilter.getValue()){
             case "Today"->{start=today;end=today;}
             case "Yesterday"->{start=today.minusDays(1);end=start;}
             case "Last 7 Days"->{start=today.minusDays(6);end=today;}
             case "Last 30 Days"->{start=today.minusDays(29);end=today;}
-            case "Custom Date Range"->{start=from.getValue();end=to.getValue();if(start==null||end==null)dateError.setText("Choose both a start and end date.");else if(start.isAfter(end))dateError.setText("The start date must be on or before the end date.");}
+            case "Custom Date Range"->{start=from.getValue();end=to.getValue();if(start==null||end==null)dateError="Choose both a start and end date.";else if(start.isAfter(end))dateError="The start date must be on or before the end date.";}
             default->{}
         }
+        if(!dateError.isEmpty()&&!dateError.equals(previousError))ScreenUtil.error("Invalid date range",dateError);
         String query=search.getText().trim().toLowerCase(Locale.ROOT);boolean numberOnly=query.startsWith("#");if(numberOnly)query=query.substring(1);
         List<SaleSummary> filtered=new ArrayList<>();
-        if(dateError.getText().isEmpty())for(SaleSummary sale:orders){LocalDate day=sale.time().toLocalDate();boolean matches=numberOnly?Integer.toString(sale.id()).equals(query):Integer.toString(sale.id()).contains(query)||sale.customer().toLowerCase(Locale.ROOT).contains(query)||location(sale).toLowerCase(Locale.ROOT).contains(query);
+        if(dateError.isEmpty())for(SaleSummary sale:orders){LocalDate day=sale.time().toLocalDate();boolean matches=numberOnly?Integer.toString(sale.id()).equals(query):Integer.toString(sale.id()).contains(query)||sale.customer().toLowerCase(Locale.ROOT).contains(query)||location(sale).toLowerCase(Locale.ROOT).contains(query);
             if(matches&&(start==null||!day.isBefore(start))&&(end==null||!day.isAfter(end)))filtered.add(sale);
         }
         table.getItems().setAll(filtered);cards.getChildren().clear();filtered.forEach(s->cards.getChildren().add(orderCard(s)));
         count.setText(filtered.size()+" order"+(filtered.size()==1?"":"s"));showResults();
     }
-    private void showResults(){if(tableMode)results.getChildren().setAll(table);else if(cards.getChildren().isEmpty()){Label empty=new Label(dateError.getText().isEmpty()?"No orders match these filters.":"Update the date range to show orders.");empty.getStyleClass().add("history-empty");results.getChildren().setAll(empty);}else results.getChildren().setAll(gridScroll);}
+    private void showResults(){if(tableMode)results.getChildren().setAll(table);else if(cards.getChildren().isEmpty()){Label empty=new Label(dateError.isEmpty()?"No orders match these filters.":"Update the date range to show orders.");empty.getStyleClass().add("history-empty");results.getChildren().setAll(empty);}else results.getChildren().setAll(gridScroll);}
     private String location(SaleSummary sale){return sale.floor().isBlank()?sale.tableName():sale.floor()+" · "+sale.tableName();}
     private String status(SaleSummary sale){return switch(sale.status()){case "COMPLETED"->"Paid";case "REFUNDED"->"Refunded";case "VOIDED"->"Voided";default->sale.status();};}
     private Label badge(SaleSummary sale){Label badge=new Label(status(sale));badge.getStyleClass().addAll("history-status","history-status-"+sale.status().toLowerCase(Locale.ROOT));return badge;}
@@ -170,7 +171,7 @@ public class EditSalesPage {
             footer.getChildren().addAll(spacer(),close);
             VBox modal=ScreenUtil.card(header,scroll,footer);modal.getStyleClass().addAll("history-page","history-receipt-modal");modal.setMaxWidth(760);modal.setPrefHeight(690);modal.maxHeightProperty().bind(host.heightProperty().subtract(48));modal.setMinHeight(0);
             overlay.getChildren().add(modal);overlay.setOnKeyPressed(e->{if(e.getCode()==KeyCode.ESCAPE){host.getChildren().remove(overlay);e.consume();}});host.getChildren().add(overlay);close.requestFocus();
-        }catch(Exception ex){ScreenUtil.error("Could not open receipt: "+ex.getMessage());}
+        }catch(Exception ex){ScreenUtil.error("Receipt unavailable","Could not open receipt: "+ex.getMessage());}
     }
     public void showReceipt(int orderId){orders.stream().filter(s->s.id()==orderId).findFirst().ifPresent(s->openReceipt(s,false));}
     public void showReceiptOn(SaleSummary sale,StackPane host){externalReceiptHost=host;openReceipt(sale,false);}
@@ -192,24 +193,24 @@ public class EditSalesPage {
         ScreenUtil.confirmInApp(refund?"Refund order?":"Void order?",(refund?"Refund order #":"Void order #")+sale.id()+(refund?" in full?":"? The audit record will be preserved."),refund?"Refund":"Void",()->{
             refundButton.setDisable(true);voidButton.setDisable(true);
             try{new OrderReversalStore(app.db()).reverse(sale.id(),refund,stock.getSelectionModel().getSelectedIndex()==0,method.getValue(),app.user());host.getChildren().remove(overlay);if(externalRefresh!=null)externalRefresh.run();else load();app.db().sales("").stream().filter(s->s.id()==sale.id()).findFirst().ifPresent(s->openReceipt(s,false));}
-            catch(Exception ex){refundButton.setDisable(false);voidButton.setDisable(false);ScreenUtil.error(ex.getMessage());}
+            catch(Exception ex){refundButton.setDisable(false);voidButton.setDisable(false);ScreenUtil.error(refund?"Refund failed":"Void failed",ex.getMessage());}
         });
     }
     private void reprint(VBox receipt,StackPane host,Button button){
         button.setDisable(true);
         try{
             PrinterJob job=PrinterJob.createPrinterJob();
-            if(job==null){ScreenUtil.error("No printer is available. The receipt remains open for preview.");return;}
+            if(job==null){ScreenUtil.error("Printing failed","No printer is available. The receipt remains open for preview.");return;}
             if(job.showPrintDialog(host.getScene().getWindow())){
                 receipt.applyCss();receipt.layout();
                 double width=receipt.getLayoutBounds().getWidth(),height=receipt.getLayoutBounds().getHeight();
                 var page=job.getJobSettings().getPageLayout();
                 double fit=Math.min(1,Math.min(page.getPrintableWidth()/Math.max(1,width),page.getPrintableHeight()/Math.max(1,height)));
                 Scale scale=new Scale(fit,fit);receipt.getTransforms().add(scale);
-                try{if(job.printPage(receipt))job.endJob();else ScreenUtil.error("Could not print this receipt.");}
+                try{if(job.printPage(receipt))job.endJob();else ScreenUtil.error("Printing failed","Could not print this receipt.");}
                 finally{receipt.getTransforms().remove(scale);}
             }
-        }catch(Exception ex){ScreenUtil.error("Could not print this receipt: "+ex.getMessage());}
+        }catch(Exception ex){ScreenUtil.error("Printing failed","Could not print this receipt: "+ex.getMessage());}
         finally{button.setDisable(false);}
     }
     private void openTicketEditor(SaleSummary sale,StackPane host){
@@ -233,11 +234,11 @@ public class EditSalesPage {
                 app.db().correctPaidTicket(sale.id(),app.user(),corrected,discount);
                 host.getChildren().remove(overlay);if(externalRefresh!=null)externalRefresh.run();else load();
                 app.db().sales("").stream().filter(s->s.id()==sale.id()).findFirst().ifPresent(s->openReceipt(s,false));
-            }catch(Exception ex){ScreenUtil.error(ex.getMessage());}});
+            }catch(Exception ex){ScreenUtil.error("Correction not saved",ex.getMessage());}});
             HBox footer=new HBox(10,cancel,spacer(),save);footer.setAlignment(Pos.CENTER_LEFT);
             VBox modal=ScreenUtil.card(ScreenUtil.heading("Edit Ticket #"+sale.id()),scroll,footer);modal.getStyleClass().addAll("history-page","history-receipt-modal");modal.setMaxWidth(760);modal.setPrefHeight(690);modal.maxHeightProperty().bind(host.heightProperty().subtract(48));modal.setMinHeight(0);
             overlay.getChildren().add(modal);overlay.setOnKeyPressed(e->{if(e.getCode()==KeyCode.ESCAPE){host.getChildren().remove(overlay);e.consume();}});host.getChildren().add(overlay);
-        }catch(Exception ex){ScreenUtil.error("Could not edit ticket: "+ex.getMessage());}
+        }catch(Exception ex){ScreenUtil.error("Cannot edit ticket","Could not edit ticket: "+ex.getMessage());}
     }
     private final class TicketLineEditor {
         final VBox view=new VBox(8);

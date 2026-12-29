@@ -54,7 +54,7 @@ public final class TransactionsPage {
                 card("Average order value",money(summary.average()),"Net sales ÷ completed orders"),
                 card("Discounts",money(summary.discounts()),"Completed order discounts"),
                 card("Total charged",money(summary.sales()),"Completed orders after discounts"));
-        }catch(Exception ex){table.getChildren().clear();cards.getChildren().clear();notice.setText("Could not load transactions: "+ex.getMessage());}
+        }catch(Exception ex){table.getChildren().clear();cards.getChildren().clear();notice.setText("");ScreenUtil.error("Could not load transactions",ex.getMessage());}
     }
     private VBox card(String title,String value,String detail){
         Label amount=new Label(value);amount.getStyleClass().add("report-number");amount.setWrapText(true);
@@ -108,7 +108,7 @@ public final class TransactionsPage {
                     details.getChildren().add(nested);
                     details.getChildren().add(muted("Item amounts include item discounts; order-level discounts are reflected in the order total."));
                     if(index==1)details.getChildren().add(muted("No receipt items recorded."));
-                }catch(Exception ex){details.getChildren().add(muted("Could not load receipt items: "+ex.getMessage()));}
+                }catch(Exception ex){ScreenUtil.error("Could not load receipt items",ex.getMessage());return;}
                 details.setVisible(true);details.setManaged(true);arrow.setText("⌄");
             });
             table.getChildren().addAll(line,details);

@@ -19,7 +19,6 @@ public class CheckoutPage {
     private final CurrencySettings currency;
     private final TextField received = new TextField();
     private final VBox change = new VBox(4);
-    private final Label error = new Label();
     private final Button pay = new Button(), print = new Button();
     private final Button addPayment=new Button("+ Add Payment"), currencyButton=new Button("USD ↔ LBP");
     private final VBox paymentLines=new VBox(8);
@@ -92,7 +91,6 @@ public class CheckoutPage {
         HBox paymentActions=new HBox(8,currencyButton,addPayment);
         VBox input=new VBox(8,entryArea,paymentActions);input.getStyleClass().add("payment-input");input.setPrefWidth(340);
         HBox sections=new HBox(20,methodList,center,input);VBox.setVgrow(sections,Priority.ALWAYS);
-        error.setStyle("-fx-text-fill:#ad2929;-fx-font-size:14;");error.setMinHeight(18);error.visibleProperty().bind(error.textProperty().isNotEmpty());error.managedProperty().bind(error.visibleProperty());
         pay.getStyleClass().add("payment-pay");print.getStyleClass().add("payment-print");
         for(Button b:new Button[]{pay,print}){b.setMaxWidth(Double.MAX_VALUE);b.setPrefHeight(64);HBox.setHgrow(b,Priority.ALWAYS);ScreenUtil.addSubtleHover(b);}
         pay.setOnAction(e->complete(false));print.setOnAction(e->complete(true));
@@ -100,7 +98,7 @@ public class CheckoutPage {
         Runnable select=()->{cardPayment=card.isSelected();cashInput.setVisible(!cardPayment);cashInput.setDisable(cardPayment);cardNotice.setVisible(cardPayment);quick.setVisible(!cardPayment);setDefaultAmount();refresh();};
         cash.setOnAction(e->{cash.setSelected(true);select.run();});card.setOnAction(e->{card.setSelected(true);select.run();});
         received.textProperty().addListener((o,a,b)->refresh());
-        modal.getChildren().addAll(title,sections,error,new HBox(14,pay,print));
+        modal.getChildren().addAll(title,sections,new HBox(14,pay,print));
         Group fitted=new Group(modal);
         var scale=Bindings.createDoubleBinding(()->Math.min(1,Math.min((host.getWidth()-32)/1050,(host.getHeight()-32)/740)),host.widthProperty(),host.heightProperty());
         modal.scaleXProperty().bind(scale);modal.scaleYProperty().bind(scale);
@@ -117,7 +115,7 @@ public class CheckoutPage {
     private BigDecimal base(BigDecimal amount){return inputLbp?amount.divide(rate(),12,RoundingMode.HALF_UP):amount.setScale(2,RoundingMode.HALF_UP);}
     private void setDefaultAmount(){BigDecimal left=due().subtract(paid()).max(BigDecimal.ZERO);BigDecimal value=inputLbp?left.multiply(rate()).setScale(0,RoundingMode.HALF_UP):left;received.setText(value.toPlainString());}
     private void buildQuickButtons(){quick.getChildren().clear();int[] values=inputLbp?new int[]{50000,100000,200000,500000,1000000,2000000}:new int[]{1,5,10,20,50,100};for(int i=0;i<values.length;i++){int value=values[i];Button b=new Button(inputLbp?String.format(Locale.US,"%,d LBP",value):"$"+value);b.getStyleClass().add("payment-quick");b.setMaxWidth(Double.MAX_VALUE);b.setPrefHeight(48);b.setOnAction(e->{replaceOnNextKey=false;received.setText(Integer.toString(value));});quick.add(b,i%3,i/3);GridPane.setFillWidth(b,true);}}
-    private void addPayment(){BigDecimal amount=base(entered());if(amount.signum()<=0)return;if(cardPayment&&paid().add(amount).compareTo(due())>0){error.setText("Card payment cannot exceed the remaining balance.");return;}payments.add(new Database.SalePayment(cardPayment?"CARD":"CASH",inputLbp?"LBP":"USD",entered(),amount,rate()));error.setText("");setDefaultAmount();refresh();}
+    private void addPayment(){BigDecimal amount=base(entered());if(amount.signum()<=0)return;if(cardPayment&&paid().add(amount).compareTo(due())>0){ScreenUtil.error("Card amount too high","Card payment cannot exceed the remaining balance.");return;}payments.add(new Database.SalePayment(cardPayment?"CARD":"CASH",inputLbp?"LBP":"USD",entered(),amount,rate()));setDefaultAmount();refresh();}
     private void renderPayments(){paymentLines.getChildren().clear();for(Database.SalePayment payment:new ArrayList<>(payments)){String text=(payment.method().equals("CASH")?"Cash":"Card")+" — "+payment.currency();Label amount=new Label(payment.currency().equals("USD")?app.usd(payment.amount().doubleValue()):String.format(Locale.US,"%,.0f LBP",payment.amount()));Button remove=new Button("×");remove.getStyleClass().add("payment-remove");remove.setOnAction(e->{payments.remove(payment);setDefaultAmount();refresh();});Region gap=new Region();HBox.setHgrow(gap,Priority.ALWAYS);HBox line=new HBox(8,new Label(text),gap,amount,remove);line.setAlignment(Pos.CENTER_LEFT);line.getStyleClass().add("payment-entered");paymentLines.getChildren().add(line);}}
     private VBox amounts(double value){VBox box=new VBox(4);box.setAlignment(Pos.CENTER_RIGHT);if(currency.usdEnabled())box.getChildren().add(new Label(app.usd(value)));if(currency.lbpEnabled())box.getChildren().add(new Label(app.lbp(value)));return box;}
     private HBox row(String title,javafx.scene.Node value){return row(new Label(title),value);}
@@ -134,7 +132,7 @@ public class CheckoutPage {
             VBox receipt=receiptRequested?receipt(id,cashChange.doubleValue()):null;
             host.getChildren().remove(overlay);app.clearOrder();
             if(receiptRequested)app.show(ScreenUtil.shell(app,"Receipt",receipt),"Receipt");else app.showTables();
-        }catch(Exception ex){completing=false;refresh();error.setText("Payment could not be completed: "+ex.getMessage());}
+        }catch(Exception ex){completing=false;refresh();ScreenUtil.error("Payment failed",ex.getMessage());}
     }
     private VBox receipt(int id,double cashChange){
         VBox receipt=ScreenUtil.card(ScreenUtil.heading("Payment complete"),new Label(app.db().setting("restaurant_name")),new Label("Receipt #"+id),new Separator());

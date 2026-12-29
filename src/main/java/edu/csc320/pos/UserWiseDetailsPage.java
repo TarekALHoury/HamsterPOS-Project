@@ -15,7 +15,6 @@ public class UserWiseDetailsPage {
     private final VBox users=new VBox(8),stats=new VBox(8);
     private final TableView<SaleSummary> tickets;
     private final TextField number=new TextField();
-    private final Label error=new Label();
     private final EditSalesPage history;
     private final StackPane host=new StackPane();
     private int register,userId;
@@ -27,15 +26,15 @@ public class UserWiseDetailsPage {
         Button back=new Button("Back to Close Cash");back.setOnAction(e->app.show(new CloseCashPage(app).view(register),"Close Cash"));
         HBox lookup=new HBox(8,number,search);
         Label registerLabel=new Label("Enter a register number to view its tickets");registerLabel.setWrapText(true);registerLabel.getStyleClass().add("form-label");
-        VBox left=ScreenUtil.card(back,registerLabel,lookup,error,new Label("Users"),users);left.setMinWidth(240);left.setPrefWidth(260);
+        VBox left=ScreenUtil.card(back,registerLabel,lookup,new Label("Users"),users);left.setMinWidth(240);left.setPrefWidth(260);
         tickets.setMinHeight(0);tickets.setMaxHeight(Double.MAX_VALUE);
         VBox right=ScreenUtil.card(stats,ScreenUtil.heading("Tickets"),tickets);HBox.setHgrow(right,Priority.ALWAYS);VBox.setVgrow(tickets,Priority.ALWAYS);right.setMaxWidth(Double.MAX_VALUE);right.setMinWidth(0);
         HBox content=new HBox(16,left,right);content.setPadding(new Insets(18));content.setFillHeight(true);
         host.getChildren().setAll(ScreenUtil.shell(app,"User Wise Details",content));
         refreshUsers();return host;
     }
-    private void search(){try{int value=Integer.parseInt(number.getText().trim());store.session(value);register=value;error.setText("");showUser();}catch(NumberFormatException ex){error.setText("Enter a valid register number.");}catch(IllegalArgumentException ex){error.setText(ex.getMessage());}}
-    private void refreshUsers(){users.getChildren().clear();addUser(0,"All Users");try(Statement s=app.db().connection().createStatement();ResultSet r=s.executeQuery("SELECT id,name FROM users ORDER BY name")){while(r.next())addUser(r.getInt(1),r.getString(2));}catch(SQLException ex){error.setText("Could not load users: "+ex.getMessage());}showUser();}
+    private void search(){try{int value=Integer.parseInt(number.getText().trim());store.session(value);register=value;showUser();}catch(NumberFormatException ex){ScreenUtil.error("Invalid register number","Enter a valid register number.");}catch(IllegalArgumentException ex){ScreenUtil.error("Register not found",ex.getMessage());}}
+    private void refreshUsers(){users.getChildren().clear();addUser(0,"All Users");try(Statement s=app.db().connection().createStatement();ResultSet r=s.executeQuery("SELECT id,name FROM users ORDER BY name")){while(r.next())addUser(r.getInt(1),r.getString(2));}catch(SQLException ex){ScreenUtil.error("Could not load users",ex.getMessage());}showUser();}
     private void addUser(int id,String name){Button button=new Button(name);button.setUserData(id);button.setMaxWidth(Double.MAX_VALUE);button.setOnAction(e->{userId=id;showUser();});users.getChildren().add(button);}
     private void showUser(){
         for(var node:users.getChildren()){node.getStyleClass().remove("register-user-selected");if(Objects.equals(node.getUserData(),userId))node.getStyleClass().add("register-user-selected");}
@@ -53,7 +52,7 @@ public class UserWiseDetailsPage {
                 refundQuery.setInt(1,register);refundQuery.setInt(2,userId);refundQuery.setInt(3,userId);
                 try(ResultSet r=refundQuery.executeQuery()){while(r.next())refunds+=r.getDouble(1);}
             }
-        }catch(Exception ex){error.setText("Could not load register details: "+ex.getMessage());}
+        }catch(Exception ex){ScreenUtil.error("Could not load register details",ex.getMessage());}
         String name=userId==0?"All Users":users.getChildren().stream().filter(n->Objects.equals(n.getUserData(),userId)).map(n->((Button)n).getText()).findFirst().orElse("User");
         stats.getChildren().addAll(ScreenUtil.heading(name+" · Register "+register),new Label("Opened: "+session.openedAt().replace('T',' ')),new Label("Sales: "+salesCount),new Label("Total sales: "+app.primaryMoney(salesTotal)),new Label("Refunds: "+app.primaryMoney(refunds)));
     }

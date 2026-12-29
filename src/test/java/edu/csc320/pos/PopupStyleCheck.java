@@ -20,6 +20,11 @@ public class PopupStyleCheck {
                     if(action==null||root.lookup(".popup-brand")==null)throw new AssertionError(selector);
                     action.fire();if(!called[0]||root.lookup(".modal-overlay")!=null)throw new AssertionError("Confirmation behavior");
                 }
+                ScreenUtil.error("Payment failed","Existing message");ScreenUtil.error("Payment failed","Existing message");
+                root.applyCss();root.layout();
+                if(root.lookupAll(".message-popup").size()!=1||root.lookup(".popup-brand")==null)throw new AssertionError("Error popup");
+                root.snapshot(null,null);
+                ((Button)root.lookup(".popup-primary")).fire();if(root.lookup(".modal-overlay")!=null)throw new AssertionError("Error dismiss");
                 stage.close();Platform.exit();System.out.println("PASS: normal purple and destructive red shared confirmations");
             }catch(Throwable ex){ex.printStackTrace();System.exit(1);}
         }));

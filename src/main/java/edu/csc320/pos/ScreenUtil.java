@@ -65,31 +65,51 @@ public final class ScreenUtil {
         node.addEventHandler(MouseEvent.MOUSE_PRESSED,e->{if(node.isDisabled())return;enter.stop();exit.stop();press.playFromStart();});
         node.addEventHandler(MouseEvent.MOUSE_RELEASED,e->{if(node.isDisabled())return;press.stop();release.setToX(node.isHover()?1.018:1);release.setToY(node.isHover()?1.018:1);release.playFromStart();});
     }
-    public static void error(String text){Alert d=new Alert(Alert.AlertType.ERROR,text,ButtonType.OK);styleDialog(d);d.showAndWait();}
-    public static void info(String text){Alert d=new Alert(Alert.AlertType.INFORMATION,text,ButtonType.OK);styleDialog(d);d.showAndWait();}
-    public static boolean confirm(String text){Alert d=new Alert(Alert.AlertType.CONFIRMATION,text,ButtonType.CANCEL,ButtonType.OK);styleDialog(d);return d.showAndWait().orElse(ButtonType.CANCEL)==ButtonType.OK;}
+    public static void error(String heading,String text){message(heading,text,null);}
+    public static void error(String heading,String text,Runnable closed){message(heading,text,closed);}
+    public static void info(String heading,String text){message(heading,text,null);}
+    /** One-button HAMSTER popup. It stays on top if the page behind it is rebuilt. */
+    private static void message(String heading,String text,Runnable closed){
+        StackPane host=popupHost();String body=text==null||text.isBlank()?"An unexpected error occurred.":text;
+        if(host==null){System.err.println(heading+": "+body);return;}
+        String key=heading+"\n"+body;
+        if(host.getChildren().stream().anyMatch(n->key.equals(n.getUserData())))return;
+        javafx.scene.Node previous=host.getScene().getFocusOwner();
+        Button ok=new Button("OK");ok.getStyleClass().add("popup-primary");
+        StackPane overlay=popup(heading,body,ok);overlay.getStyleClass().add("message-popup");overlay.setUserData(key);
+        ok.setOnAction(e->{if(!host.getChildren().remove(overlay))return;if(previous!=null)previous.requestFocus();if(closed!=null)closed.run();});
+        overlay.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED,e->{if(e.getCode()==javafx.scene.input.KeyCode.ENTER||e.getCode()==javafx.scene.input.KeyCode.ESCAPE){e.consume();ok.fire();}});
+        host.getChildren().add(overlay);ok.requestFocus();
+    }
+    private static StackPane popupHost(){
+        for(javafx.stage.Window w:javafx.stage.Window.getWindows())if(w.isShowing()&&w.getScene()!=null&&w.getScene().getRoot() instanceof StackPane s)return s;
+        return null;
+    }
+    private static StackPane popup(String heading,String text,Button... buttons){
+        Label brand=new Label("HAMSTER"),title=new Label(heading),message=new Label(text);
+        brand.getStyleClass().add("popup-brand");
+        title.getStyleClass().add("popup-title");title.setWrapText(true);title.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        message.setWrapText(true);message.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);message.setAlignment(Pos.CENTER);message.setMaxWidth(Double.MAX_VALUE);
+        message.getStyleClass().add("popup-message");
+        for(Button button:buttons){button.setPrefSize(240,68);button.setMaxWidth(Double.MAX_VALUE);HBox.setHgrow(button,Priority.ALWAYS);addSubtleHover(button);}
+        HBox actions=new HBox(16,buttons);actions.setAlignment(Pos.CENTER);VBox.setMargin(actions,new Insets(20,0,4,0));
+        VBox card=new VBox(20,brand,title,message,actions);card.setAlignment(Pos.CENTER);card.setPadding(new Insets(30,40,30,40));card.setMaxSize(600,Region.USE_PREF_SIZE);card.getStyleClass().add("popup-card");card.setMinWidth(0);
+        StackPane overlay=new StackPane(card);overlay.getStyleClass().add("modal-overlay");overlay.setPadding(new Insets(16));
+        return overlay;
+    }
     public static void confirmInApp(String text,Runnable confirmed){
         confirmInApp("Clear cart?", "This removes every item from the cart. This can't be undone.", "Clear cart", confirmed);
     }
     public static void confirmInApp(String heading,String text,String action,Runnable confirmed){
-        StackPane host=null;for(javafx.stage.Window w:javafx.stage.Window.getWindows())if(w.isShowing()&&w.getScene()!=null&&w.getScene().getRoot() instanceof StackPane s){host=s;break;}if(host==null)return;
-        StackPane overlay=new StackPane();overlay.getStyleClass().add("modal-overlay");
-        Label brand=new Label("HAMSTER"),title=new Label(heading);
-        brand.getStyleClass().add("popup-brand");
-        title.getStyleClass().add("popup-title");title.setWrapText(true);title.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
-        Label message=new Label(text);
-        message.setWrapText(true);message.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);message.setAlignment(Pos.CENTER);message.setMaxWidth(Double.MAX_VALUE);
-        message.getStyleClass().add("popup-message");
+        StackPane host=popupHost();if(host==null)return;
         Button cancel=new Button("Cancel"),ok=new Button(action);
         cancel.getStyleClass().add("popup-secondary");
         ok.getStyleClass().add(destructive(action+" "+heading)?"popup-danger":"popup-primary");
-        for(Button button:new Button[]{cancel,ok}){button.setPrefSize(240,68);button.setMaxWidth(Double.MAX_VALUE);HBox.setHgrow(button,Priority.ALWAYS);addSubtleHover(button);}
-        StackPane finalHost=host;boolean[] dismissed={false};
-        cancel.setOnAction(e->{if(dismissed[0])return;dismissed[0]=true;finalHost.getChildren().remove(overlay);});
-        ok.setOnAction(e->{if(dismissed[0])return;dismissed[0]=true;ok.setDisable(true);finalHost.getChildren().remove(overlay);confirmed.run();});
-        HBox actions=new HBox(16,cancel,ok);actions.setAlignment(Pos.CENTER);VBox.setMargin(actions,new Insets(20,0,4,0));
-        VBox card=new VBox(20,brand,title,message,actions);card.setAlignment(Pos.CENTER);card.setPadding(new Insets(30,40,30,40));card.setMaxSize(600,Region.USE_PREF_SIZE);card.getStyleClass().add("popup-card");card.setMinWidth(0);overlay.setPadding(new Insets(16));
-        overlay.getChildren().add(card);host.getChildren().add(overlay);
+        StackPane overlay=popup(heading,text,cancel,ok);
+        boolean[] dismissed={false};
+        cancel.setOnAction(e->{if(dismissed[0])return;dismissed[0]=true;host.getChildren().remove(overlay);});
+        ok.setOnAction(e->{if(dismissed[0])return;dismissed[0]=true;ok.setDisable(true);host.getChildren().remove(overlay);confirmed.run();});
+        host.getChildren().add(overlay);
     }
     private static boolean destructive(String text){
         return text.toLowerCase(java.util.Locale.ROOT).matches(".*\\b(clear|delete|remove|void|refund|irreversible)\\b.*");

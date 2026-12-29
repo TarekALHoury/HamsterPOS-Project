@@ -11,8 +11,8 @@ public class StockPage {
         list.getSelectionModel().selectedItemProperty().addListener((o,a,b)->{if(b!=null)name.setText(b.name());});
         Button add=ScreenUtil.primary("Add"),rename=new Button("Rename selected"),close=new Button("Close");
         Runnable reload=()->{list.getItems().setAll(store.names(locations));name.clear();};
-        add.setOnAction(e->{try{store.saveName(locations,null,name.getText());reload.run();}catch(Exception ex){ScreenUtil.error(ex.getMessage());}});
-        rename.setOnAction(e->{if(list.getSelectionModel().getSelectedItem()==null)return;try{store.saveName(locations,list.getSelectionModel().getSelectedItem().id(),name.getText());reload.run();}catch(Exception ex){ScreenUtil.error(ex.getMessage());}});
+        add.setOnAction(e->{try{store.saveName(locations,null,name.getText());reload.run();}catch(Exception ex){ScreenUtil.error("Could not save name",ex.getMessage());}});
+        rename.setOnAction(e->{if(list.getSelectionModel().getSelectedItem()==null)return;try{store.saveName(locations,list.getSelectionModel().getSelectedItem().id(),name.getText());reload.run();}catch(Exception ex){ScreenUtil.error("Could not save name",ex.getMessage());}});
         StackPane host=(StackPane)javafx.stage.Window.getWindows().stream().filter(w->w.isShowing()&&w.getScene()!=null&&w.getScene().getRoot() instanceof StackPane).findFirst().orElseThrow().getScene().getRoot();StackPane overlay=new StackPane();overlay.getStyleClass().add("modal-overlay");VBox card=ScreenUtil.card(ScreenUtil.heading(locations?"Stock Locations":"Suppliers"),list,name,new HBox(10,add,rename,close));card.setMaxSize(540,500);close.setOnAction(e->host.getChildren().remove(overlay));overlay.getChildren().add(card);host.getChildren().add(overlay);
     }
     private VBox tile(String title,String description,Runnable action){Label name=ScreenUtil.heading(title);Label text=new Label(description);text.setWrapText(true);Button open=ScreenUtil.primary("Open");open.setOnAction(e->action.run());VBox box=ScreenUtil.card(name,text,open);box.setPrefSize(340,170);return box;}

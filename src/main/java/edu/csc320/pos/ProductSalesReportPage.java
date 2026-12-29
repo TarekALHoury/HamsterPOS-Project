@@ -21,7 +21,7 @@ public final class ProductSalesReportPage {
             try(var s=app.db().connection().createStatement();var r=s.executeQuery(sql)){
                 while(r.next()){double amount=r.getDouble(2);values.getData().add(new XYChart.Data<>(r.getString(1),app.currencySettings().usdEnabled()?amount:amount*app.currencySettings().usdToLbp()));}
                 chart.getData().add(values);chart.setTitle(values.getData().isEmpty()?"No completed sales in this period":"Sales by Product · after discounts");
-            }catch(Exception ex){range.setText("Could not load sales: "+ex.getMessage());}
+            }catch(Exception ex){ScreenUtil.error("Could not load sales",ex.getMessage());}
         };
         var today=ReportDateFilter.preset("Today",LocalDate.now());
         var filter=new ReportDateFilter("Today",today,f->refresh.accept(f.period()));

@@ -18,20 +18,20 @@ public class CloseCashPage {
         details.getChildren().add(new Label("Opening cash: "+app.usd(session.openingUsd())+" · "+app.lbp(session.openingLbp())));
         try(var p=app.db().connection().prepareStatement("SELECT kind,SUM(cash),SUM(card) FROM order_reversals WHERE register_id=? GROUP BY kind")){
             p.setInt(1,number);try(var r=p.executeQuery()){while(r.next())details.getChildren().add(new Label(r.getString(1)+" payouts · Cash "+app.usd(r.getDouble(2))+" · Card "+app.usd(r.getDouble(3))));}
-        }catch(Exception ex){details.getChildren().add(new Label("Payout details unavailable: "+ex.getMessage()));}
+        }catch(Exception ex){ScreenUtil.error("Payout details unavailable",ex.getMessage());}
         if(session.closedAt()!=null)details.getChildren().add(new Label("Closed: "+session.closedAt().replace('T',' ')+" · Staff #"+session.closedBy()));
         ComboBox<Integer> previous=new ComboBox<>();
         previous.setPromptText("Previous registers");
         try{previous.getItems().setAll(store.closedRegisters());}
-        catch(Exception ex){ScreenUtil.error(ex.getMessage());}
+        catch(Exception ex){ScreenUtil.error("Register error",ex.getMessage());}
         previous.setOnAction(e->{
             if(previous.getValue()!=null)try{app.show(new CloseCashPage(app).view(previous.getValue()),"Close Cash");}
-            catch(Exception ex){ScreenUtil.error(ex.getMessage());}
+            catch(Exception ex){ScreenUtil.error("Register error",ex.getMessage());}
         });
         Button current=new Button("Active Register");current.setOnAction(e->app.show(new CloseCashPage(app).view(),"Close Cash"));
         details.getChildren().add(new HBox(8,previous,current));
         var payments=amountTable("Payment",paymentRows(summary));var taxes=amountTable("Tax",List.of(new RegisterStore.AmountRow("Standard Tax",0)));
-        Button print=ScreenUtil.primary("Print"),close=ScreenUtil.primary("Close Cash");print.setOnAction(e->report(number));close.setDisable(session.closedAt()!=null);close.setOnAction(e->ScreenUtil.confirmInApp("Close register?","Close Register "+number+" and open Register "+(number+1)+"?","Close Cash",()->{try{store.close(app.user());app.show(new CloseCashPage(app).view(),"Close Cash");}catch(Exception ex){ScreenUtil.error(ex.getMessage());}}));
+        Button print=ScreenUtil.primary("Print"),close=ScreenUtil.primary("Close Cash");print.setOnAction(e->report(number));close.setDisable(session.closedAt()!=null);close.setOnAction(e->ScreenUtil.confirmInApp("Close register?","Close Register "+number+" and open Register "+(number+1)+"?","Close Cash",()->{try{store.close(app.user());app.show(new CloseCashPage(app).view(),"Close Cash");}catch(Exception ex){ScreenUtil.error("Register error",ex.getMessage());}}));
         HBox buttons=new HBox(10,print,close);VBox left=new VBox(12,details,section("Payment details",payments),section("Tax summary",taxes),buttons);
         Button users=ScreenUtil.primary("User Wise Details");users.setMaxWidth(Double.MAX_VALUE);users.setOnAction(e->app.show(new UserWiseDetailsPage(app).view(number),"User Wise Details"));
         VBox middle=new VBox(10,users,metric("Transactions",summary.transactionsIn()+summary.transactionsOut()),metric("Transactions IN",summary.transactionsIn()),metric("Transactions OUT",summary.transactionsOut()),metric("Sales",summary.sales()),metric("Taxes",money(0)),metric("Total",money(summary.total())),metric("Cash in Hand",app.usd(summary.cashUsd())),metric("Ticket Line Voids",summary.lineVoids()));middle.getStyleClass().add("register-summary");

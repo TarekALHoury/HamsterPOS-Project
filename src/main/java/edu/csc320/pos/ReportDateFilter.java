@@ -34,8 +34,8 @@ public final class ReportDateFilter extends MenuButton {
         for(String name:presets){
             MenuItem item=new MenuItem(name);
             item.setOnAction(event->{
-                Period next=name.startsWith("Custom")?custom():preset(name,LocalDate.now());
-                if(next!=null){this.period=next;setText(name);changed.accept(this);}
+                Consumer<Period> apply=next->{this.period=next;setText(name);changed.accept(this);};
+                if(name.startsWith("Custom"))custom(period.start(),period.end(),apply);else apply.accept(preset(name,LocalDate.now()));
             });
             getItems().add(item);
         }
@@ -55,27 +55,27 @@ public final class ReportDateFilter extends MenuButton {
             default->throw new IllegalArgumentException("Unknown date preset: "+name);
         };
     }
-    private Period custom(){
-        Dialog<Period> dialog=new Dialog<>();dialog.setTitle("Custom Date Range");
+    private void custom(LocalDate from,LocalDate to,Consumer<Period> chosen){
+        Dialog<LocalDate[]> dialog=new Dialog<>();dialog.setTitle("Custom Date Range");
         dialog.initOwner(getScene().getWindow());
         dialog.getDialogPane().getStylesheets().setAll(getScene().getStylesheets());
-        DatePicker start=new DatePicker(period.start()),end=new DatePicker(period.end());
+        DatePicker start=new DatePicker(from),end=new DatePicker(to);
         for(DatePicker picker:new DatePicker[]{start,end}){
             picker.getStyleClass().add("report-range-date");
             picker.setMinWidth(280);picker.setPrefWidth(320);picker.setMaxWidth(Double.MAX_VALUE);
             picker.setMinHeight(42);
         }
         start.setEditable(false);end.setEditable(false);
-        Label error=new Label();error.setWrapText(true);
-        VBox content=new VBox(10,new Label("Start Date"),start,new Label("End Date"),end,error);
+        VBox content=new VBox(10,new Label("Start Date"),start,new Label("End Date"),end);
         content.setPadding(new Insets(16));dialog.getDialogPane().setContent(content);
         ButtonType apply=new ButtonType("Apply",ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(apply,ButtonType.CANCEL);
-        dialog.getDialogPane().lookupButton(apply).addEventFilter(javafx.event.ActionEvent.ACTION,event->{
-            try{new Period(start.getValue(),end.getValue());}
-            catch(IllegalArgumentException ex){error.setText(ex.getMessage());event.consume();}
+        dialog.setResultConverter(button->button==apply?new LocalDate[]{start.getValue(),end.getValue()}:null);
+        dialog.showAndWait().ifPresent(dates->{
+            Period next;
+            try{next=new Period(dates[0],dates[1]);}
+            catch(IllegalArgumentException ex){ScreenUtil.error("Invalid date range",ex.getMessage(),()->custom(dates[0],dates[1],chosen));return;}
+            chosen.accept(next);
         });
-        dialog.setResultConverter(button->button==apply?new Period(start.getValue(),end.getValue()):null);
-        return dialog.showAndWait().orElse(null);
     }
 }

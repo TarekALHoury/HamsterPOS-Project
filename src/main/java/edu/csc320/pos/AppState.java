@@ -92,7 +92,9 @@ public class AppState {
             stage.setMinWidth(960);
             stage.setMinHeight(640);
         } else {
-            ((StackPane) scene.getRoot()).getChildren().setAll(root);
+            var children=((StackPane) scene.getRoot()).getChildren();
+            children.removeIf(node->!node.getStyleClass().contains("message-popup"));
+            children.add(0,root);
         }
         scene.getStylesheets().setAll(Main.class.getResource("/style.css").toExternalForm());
         if (darkMode) scene.getStylesheets().add(Main.class.getResource("/dark.css").toExternalForm());

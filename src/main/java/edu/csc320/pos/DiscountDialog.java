@@ -14,7 +14,7 @@ public final class DiscountDialog {
     private DiscountDialog() {}
 
     public static void show(AppState app,CartItem selected,Runnable applied){
-        if(!(app.user()!=null&&app.cart()!=null)||app.cart().isEmpty()){ScreenUtil.error("Add an item before applying a discount.");return;}
+        if(!(app.user()!=null&&app.cart()!=null)||app.cart().isEmpty()){ScreenUtil.error("Cart is empty","Add an item before applying a discount.");return;}
         show(app,selected,()->Math.max(0,app.subtotal()-app.itemDiscounts()),app::setOrderDiscount,()->{app.persistCurrentTableOrder();applied.run();});
     }
     public static void show(AppState app,CartItem selected,java.util.function.DoubleSupplier discountBase,java.util.function.DoubleConsumer orderDiscount,Runnable applied){
@@ -31,7 +31,7 @@ public final class DiscountDialog {
         for(int i=0;i<keys.length;i++){Button key=new Button(keys[i]);key.getStyleClass().add("discount-key");key.setOnAction(e->{String value=key.getText();if(value.equals("⌫")){if(!input.isEmpty())input.deleteCharAt(input.length()-1);}else if(value.equals(".")&&!input.toString().contains(".")){if(input.isEmpty())input.append('0');input.append('.');}else if(!value.equals(".")&&input.length()<9)input.append(value);updateAmount(amount,input,percentage.isSelected(),app);});keypad.add(key,i%3,i/3);}
         percentage.setOnAction(e->updateAmount(amount,input,true,app));fixed.setOnAction(e->updateAmount(amount,input,false,app));
         Button clear=new Button("Clear"),cancel=new Button("Cancel"),apply=ScreenUtil.primary("Apply");clear.setOnAction(e->{input.setLength(0);updateAmount(amount,input,percentage.isSelected(),app);});cancel.setOnAction(e->host.getChildren().remove(overlay));
-        apply.setOnAction(e->{try{double value=input.isEmpty()?0:Double.parseDouble(input.toString());if(percentage.isSelected()&&(value<0||value>100))throw new IllegalArgumentException("Percentage must be between 0 and 100.");if(value<0)throw new IllegalArgumentException("Discount cannot be negative.");if(item.isSelected()){if(percentage.isSelected())selected.applyPercentageDiscount(value);else selected.applyFixedDiscount(value);}else{double base=discountBase.getAsDouble();orderDiscount.accept(Math.min(base,percentage.isSelected()?base*value/100.0:value));}host.getChildren().remove(overlay);applied.run();}catch(Exception ex){ScreenUtil.error(ex.getMessage());}});
+        apply.setOnAction(e->{try{double value=input.isEmpty()?0:Double.parseDouble(input.toString());if(percentage.isSelected()&&(value<0||value>100))throw new IllegalArgumentException("Percentage must be between 0 and 100.");if(value<0)throw new IllegalArgumentException("Discount cannot be negative.");if(item.isSelected()){if(percentage.isSelected())selected.applyPercentageDiscount(value);else selected.applyFixedDiscount(value);}else{double base=discountBase.getAsDouble();orderDiscount.accept(Math.min(base,percentage.isSelected()?base*value/100.0:value));}host.getChildren().remove(overlay);applied.run();}catch(Exception ex){ScreenUtil.error("Invalid discount",ex.getMessage());}});
         HBox actions=new HBox(12,clear,cancel,apply);actions.getChildren().forEach(n->{HBox.setHgrow(n,Priority.ALWAYS);((Button)n).setMaxWidth(Double.MAX_VALUE);});
         title.setStyle("-fx-font-size:32px;-fx-font-weight:bold;");
         itemName.setStyle("-fx-font-size:16px;-fx-text-fill:#65616d;-fx-font-weight:bold;");
