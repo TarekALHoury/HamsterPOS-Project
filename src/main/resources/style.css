@@ -558,3 +558,12 @@
 /* Maintenance */
 .maintenance-tile { -fx-background-color: white; -fx-background-radius: 10; -fx-border-color: #e2dce9; -fx-border-radius: 10; -fx-pref-width: 196; -fx-pref-height: 78; -fx-alignment: center-left; -fx-padding: 10 14; -fx-font-size: 14px; -fx-cursor: hand; }
 .maintenance-tile:hover { -fx-border-color: #9b24f5; }
+
+/* Floor plan */
+.floor-canvas { -fx-background-color: white, linear-gradient(from 0px 0px to 24px 0px, repeat, #e4dfea 0%, #e4dfea 4%, transparent 4.1%, transparent 100%), linear-gradient(from 0px 0px to 0px 24px, repeat, #e4dfea 0%, #e4dfea 4%, transparent 4.1%, transparent 100%); }
+.floor-table { -fx-background-color: #ebe5f4; -fx-background-radius: 12; -fx-border-color: #d6cbe6; -fx-border-radius: 12; -fx-border-width: 2; -fx-cursor: move; }
+.floor-table-selected { -fx-background-color: #dccdee; -fx-border-color: #6a1b9a; }
+.floor-table.table-round, .table-card.table-round { -fx-background-radius: 500; -fx-border-radius: 500; }
+.floor-trash { -fx-background-color: #d12a2a; -fx-background-radius: 8; -fx-padding: 5 6; -fx-cursor: hand; }
+.floor-trash-icon { -fx-fill: transparent; -fx-stroke: white; -fx-stroke-width: 2; -fx-stroke-line-cap: round; }
+.table-state { -fx-font-size: 11px; }

@@ -27,7 +27,7 @@ public final class MaintenanceCheck {
             db.saveCashierAccess(List.of("Reports","Maintenance"));
             check(db.canOpen(sam,"Reports")&&!db.canOpen(sam,"Close Cash")&&!db.canOpen(sam,"Maintenance"),"Saved access");
 
-            store.addFloor("Roof");store.saveTable(0,"Roof","R1",2);
+            store.addFloor("Roof");store.saveTable(0,"Roof","R1",2,"SQUARE");
             rejects(()->store.deleteFloor("Roof"),"Floor with tables");
             store.renameFloor("Roof","Rooftop");
             var table=store.tables().stream().filter(t->t.name().equals("R1")).findFirst().orElseThrow();

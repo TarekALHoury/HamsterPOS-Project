@@ -32,8 +32,7 @@ public final class MaintenancePage {
                 tile("Business settings","#6a1b9a","M4 21 V9 L12 3 L20 9 V21 Z M9 21 V14 H15 V21",this::settings),
                 tile("Users","#e07b00",PERSON,this::users),
                 tile("Roles","#1565c0","M12 2 L20 5 V11 C20 17 16 20 12 22 C8 20 4 17 4 11 V5 Z M9 12 L11 14 L15 9",this::roles),
-                tile("Floors","#00838f","M3 7 L12 2 L21 7 L12 12 Z M3 12 L12 17 L21 12 M3 17 L12 22 L21 17",this::floors),
-                tile("Tables","#c62828","M3 9 H21 M5 9 V21 M19 9 V21 M12 9 V4",this::tables),
+                tile("Floors & tables","#00838f","M3 3 H10 V10 H3 Z M14 3 H21 V10 H14 Z M3 14 H10 V21 H3 Z M14 14 H21 V21 H14 Z",this::floorPlan),
                 tile("Cancel reasons","#ad1457","M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M6 6 L18 18",this::reasons)),
             group("Reports",
                 tile("Users","#2e7d32",REPORT,this::userReport),
@@ -112,30 +111,12 @@ public final class MaintenancePage {
         screen("Roles",new VBox(12,grid,new Label("Everyone can use Sales. Maintenance is for Admins only.")),save);
     }
 
-    private void floors(){
-        TableView<MaintenanceStore.Floor> table=table("No floors yet.");
-        column(table,"Floor",MaintenanceStore.Floor::name);column(table,"Tables",f->String.valueOf(f.tables()));
-        actions(table,this::floorForm,floor->confirmDelete("Delete floor?","Delete "+floor.name()+"?",()->store.deleteFloor(floor.name()),this::floors));
-        load(table,store::floorList);
-        screen("Floors",table,add("Add floor",()->floorForm(null)));
-    }
-    private void floorForm(MaintenanceStore.Floor floor){
-        TextField name=new TextField(floor==null?"":floor.name());
-        form(floor==null?"Add floor":"Rename floor",()->{if(floor==null)store.addFloor(name.getText());else store.renameFloor(floor.name(),name.getText());floors();},new Label("Floor name"),name);
-    }
-
-    private void tables(){
-        TableView<MaintenanceStore.Table> table=table("No tables yet.");
-        column(table,"Table",MaintenanceStore.Table::name);column(table,"Floor",MaintenanceStore.Table::floor);column(table,"Seats",t->String.valueOf(t.seats()));column(table,"Status",t->t.occupied()?"Open order":"Available");
-        actions(table,this::tableForm,row->confirmDelete("Delete table?","Delete "+row.name()+" from "+row.floor()+"?",()->store.deleteTable(row.id()),this::tables));
-        load(table,store::tables);
-        screen("Tables",table,add("Add table",()->tableForm(null)));
-    }
-    private void tableForm(MaintenanceStore.Table table){
-        ComboBox<String> floor=new ComboBox<>();floor.getItems().setAll(app.db().floors());floor.setValue(table==null?(floor.getItems().isEmpty()?null:floor.getItems().getFirst()):table.floor());
-        TextField name=new TextField(table==null?"":table.name()),seats=new TextField(table==null?"4":String.valueOf(table.seats()));
-        form(table==null?"Add table":"Edit table",()->{store.saveTable(table==null?0:table.id(),floor.getValue(),name.getText(),ScreenUtil.whole(seats.getText(),"Seats"));tables();},
-            new Label("Floor"),floor,new Label("Table name"),name,new Label("Seats"),seats);
+    private void floorPlan(){
+        var plan=new FloorPlanPage(app,this);
+        screen("Floors & tables",plan.view());
+        // The new screen has not been laid out yet, so reach the button through the node tree.
+        Button back=(Button)((HBox)((VBox)host.getChildren().getFirst()).getChildren().getFirst()).getChildren().getFirst();
+        back.setOnAction(e->{if(!plan.dirty())menu();else ScreenUtil.confirmInApp("Discard layout changes?","You moved tables without saving the layout.","Discard",this::menu);});
     }
 
     private void reasons(){
@@ -206,10 +187,10 @@ public final class MaintenancePage {
         try{table.getItems().setAll(rows.get());}catch(Exception ex){ScreenUtil.error("Could not load",ex.getMessage());}
     }
     private Button add(String text,Runnable open){Button button=ScreenUtil.primary(text);button.setId("maintenance-add");button.setOnAction(e->open.run());return button;}
-    private void confirmDelete(String heading,String text,Runnable delete,Runnable refresh){
+    void confirmDelete(String heading,String text,Runnable delete,Runnable refresh){
         ScreenUtil.confirmInApp(heading,text,"Delete",()->{try{delete.run();refresh.run();}catch(Exception ex){ScreenUtil.error("Could not delete",ex.getMessage());}});
     }
-    private void form(String title,Runnable save,Node... fields){
+    void form(String title,Runnable save,Node... fields){
         StackPane overlay=new StackPane();overlay.getStyleClass().add("modal-overlay");
         Button cancel=new Button("Cancel"),ok=ScreenUtil.primary("Save");ok.setDefaultButton(true);cancel.setCancelButton(true);
         cancel.setOnAction(e->host.getChildren().remove(overlay));

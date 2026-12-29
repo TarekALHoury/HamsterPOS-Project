@@ -19,7 +19,7 @@ import static edu.csc320.pos.Models.*;
 
 public class TablesPage {
     private final AppState app;
-    private final TilePane tiles=new TilePane(16,16);
+    private final Pane plan=new Pane();
     private final HBox floorButtons=new HBox(10);
     private String selectedFloor;
 
@@ -32,8 +32,8 @@ public class TablesPage {
         Button fast=nav("FAST SALES",false);fast.setGraphic(icon("M14 2 L4 14 H11 L10 22 L20 10 H13 Z",Color.web("#333333")));fast.setOnAction(e->{app.startOrder(null);app.showSales();});
         HBox topNav=new HBox(12,floors,fast);topNav.getChildren().forEach(n->HBox.setHgrow(n,Priority.ALWAYS));
         HBox controls=new HBox(floorButtons);controls.setAlignment(Pos.CENTER_LEFT);
-        tiles.setPrefColumns(6);tiles.setPadding(new Insets(8));
-        ScrollPane scroll=new ScrollPane(tiles);scroll.setFitToWidth(true);scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        StackPane holder=new StackPane(plan);holder.setAlignment(Pos.TOP_CENTER);holder.setPadding(new Insets(4));
+        ScrollPane scroll=new ScrollPane(holder);scroll.setFitToWidth(true);
         VBox body=new VBox(18,topNav,controls,scroll);body.setPadding(new Insets(18));VBox.setVgrow(scroll,Priority.ALWAYS);
         loadTables();return ScreenUtil.shell(app,"Tables",body);
     }
@@ -51,16 +51,27 @@ public class TablesPage {
 
     private Node icon(String path,Color color){SVGPath shape=new SVGPath();shape.setContent(path);shape.setFill(Color.TRANSPARENT);shape.setStroke(color);shape.setStrokeWidth(2);shape.setStrokeLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);StackPane frame=new StackPane(shape);frame.setMinSize(24,24);frame.setPrefSize(24,24);frame.setMaxSize(24,24);return frame;}
 
+    /** Tables sit where Maintenance placed them. */
     private void loadTables(){
-        tiles.getChildren().clear();if(selectedFloor==null)return;
-        for(DiningTable table:app.db().tables(selectedFloor)){
+        plan.getChildren().clear();if(selectedFloor==null)return;
+        var layout=new MaintenanceStore(app.db()).tables().stream().filter(t->t.floor().equals(selectedFloor)).toList();
+        var spots=FloorLayout.arrange(layout,java.util.Map.of());
+        java.util.Map<Integer,DiningTable> current=new java.util.HashMap<>();app.db().tables(selectedFloor).forEach(t->current.put(t.id(),t));
+        double right=0,bottom=0;
+        for(var placed:layout){
+            DiningTable table=current.get(placed.id());var spot=spots.get(placed.id());
             Label name=new Label(table.name());name.getStyleClass().add("table-name");
             Label seats=new Label(table.seats()+" seats");seats.setGraphic(icon("M16 7 A4 4 0 1 0 8 7 A4 4 0 1 0 16 7 M4 22 V20 C4 12 20 12 20 20 V22",table.occupied()?Color.WHITE:Color.web("#333333")));seats.setGraphicTextGap(7);
-            Label state=new Label(table.occupied()?"Open order #"+table.openOrderId():"Available");
-            VBox card=new VBox(9,name,seats,state);card.setAlignment(Pos.CENTER);card.setPrefSize(185,135);card.setUserData(table);
+            Label state=new Label(table.occupied()?"Open order #"+table.openOrderId():"Available");state.getStyleClass().add("table-state");
+            VBox card=new VBox(4,name,seats,state);card.setAlignment(Pos.CENTER);card.setUserData(table);
+            double width=FloorLayout.width(placed.shape())*FloorLayout.CELL,height=FloorLayout.height(placed.shape())*FloorLayout.CELL;
+            card.setMinSize(width,height);card.setPrefSize(width,height);card.setMaxSize(width,height);card.relocate(spot.x()*FloorLayout.CELL,spot.y()*FloorLayout.CELL);
             card.getStyleClass().addAll("table-card",table.occupied()?"table-card-occupied":"table-card-available");
-            addTableHoverAnimation(card);tiles.getChildren().add(card);
+            if("ROUND".equals(placed.shape()))card.getStyleClass().add("table-round");
+            addTableHoverAnimation(card);plan.getChildren().add(card);
+            right=Math.max(right,spot.x()*FloorLayout.CELL+width);bottom=Math.max(bottom,spot.y()*FloorLayout.CELL+height);
         }
+        plan.setMinSize(right+FloorLayout.CELL,bottom+FloorLayout.CELL);plan.setMaxSize(right+FloorLayout.CELL,bottom+FloorLayout.CELL);
     }
 
     /** Installs one reusable animation set per card; no animation is allocated while hovering. */

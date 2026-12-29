@@ -74,6 +74,9 @@ public class Database implements AutoCloseable {
             addColumnIfMissing("products","max_stock","INTEGER");
             addColumnIfMissing("products","oversell","TEXT NOT NULL DEFAULT 'DEFAULT'");
             addColumnIfMissing("dining_tables","active","INTEGER NOT NULL DEFAULT 1");
+            addColumnIfMissing("dining_tables","shape","TEXT NOT NULL DEFAULT 'SQUARE'");
+            addColumnIfMissing("dining_tables","pos_x","INTEGER");
+            addColumnIfMissing("dining_tables","pos_y","INTEGER");
             execute("CREATE TABLE IF NOT EXISTS floors(name TEXT PRIMARY KEY)");
             execute("CREATE TABLE IF NOT EXISTS cancel_reasons(id INTEGER PRIMARY KEY,name TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1)");
             try(Statement s=connection.createStatement()){s.executeUpdate("UPDATE categories SET display_order=id WHERE display_order=0");}
