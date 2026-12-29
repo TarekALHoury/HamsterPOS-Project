@@ -21,7 +21,7 @@ import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-/** Tile menu of management screens and per-user reports. */
+/** The Maintenance screen: a tile for each management screen and user report. */
 public final class MaintenancePage {
     private static final String PERSON =
             "M12 11 A4 4 0 1 0 12 3 A4 4 0 1 0 12 11 M4 21 C4 12 20 12 20 21";
@@ -31,16 +31,19 @@ public final class MaintenancePage {
     private final MaintenanceStore store;
     private final StackPane host = new StackPane();
 
+    /** Keeps the app state and maintenance data. */
     public MaintenancePage(AppState app) {
         this.app = app;
         store = new MaintenanceStore(app.db());
     }
 
+    /** Builds the screen starting at the tiles. */
     public Parent view() {
         menu();
         return ScreenUtil.shell(app, "Maintenance", host);
     }
 
+    /** The Manage and Reports tiles. */
     private void menu() {
         VBox body =
                 new VBox(
@@ -87,6 +90,7 @@ public final class MaintenancePage {
         host.getChildren().setAll(scroll);
     }
 
+    /** A titled row of tiles. */
     private Node group(String title, Button... tiles) {
         TilePane pane = new TilePane(12, 12, tiles);
         pane.setPrefColumns(5);
@@ -94,6 +98,7 @@ public final class MaintenancePage {
         return new VBox(8, ScreenUtil.heading(title), new Separator(), pane);
     }
 
+    /** One tile with its icon. */
     private Button tile(String text, String color, String path, Runnable open) {
         SVGPath icon = new SVGPath();
         icon.setContent(path);
@@ -112,7 +117,7 @@ public final class MaintenancePage {
         return button;
     }
 
-    /** Replaces the tiles with one screen that has a back button. */
+    /** Replaces the tiles with one screen that has a Back button. */
     private void screen(String title, Node content, Node... actions) {
         Button back = new Button("← Back");
         back.setId("maintenance-back");
@@ -128,6 +133,7 @@ public final class MaintenancePage {
         host.getChildren().setAll(body);
     }
 
+    /** Business settings. */
     private void settings() {
         var settings = new SettingsPage(app);
         ScrollPane scroll = new ScrollPane(settings.view());
@@ -137,11 +143,12 @@ public final class MaintenancePage {
         backAsks(settings::dirty, "You changed settings without saving them.");
     }
 
+    /** Lets the settings screen reopen itself after a theme change. */
     public void openSettings() {
         settings();
     }
 
-    /** Makes Back confirm before unsaved work is thrown away. */
+    /** Makes Back confirm before unsaved changes are lost. */
     private void backAsks(java.util.function.BooleanSupplier unsaved, String message) {
         // The new screen has not been laid out yet, so reach the button through the node tree.
         Button back =
@@ -157,6 +164,7 @@ public final class MaintenancePage {
                 });
     }
 
+    /** List of users with edit and delete. */
     private void users() {
         TableView<MaintenanceStore.Account> table = table("No users.");
         column(table, "Name", MaintenanceStore.Account::name);
@@ -176,6 +184,7 @@ public final class MaintenancePage {
         screen("Users", table, add("Add user", () -> userForm(null)));
     }
 
+    /** Add or edit a user. */
     private void userForm(MaintenanceStore.Account account) {
         TextField name = new TextField(account == null ? "" : account.name());
         PasswordField pin = new PasswordField();
@@ -219,6 +228,7 @@ public final class MaintenancePage {
                 pin);
     }
 
+    /** Tick what a Cashier may open. */
     private void roles() {
         Set<String> allowed = app.db().userData().cashierAccess();
         GridPane grid = new GridPane();
@@ -266,12 +276,14 @@ public final class MaintenancePage {
                 save);
     }
 
+    /** The floors and tables editor. */
     private void floorPlan() {
         var plan = new FloorPlanPage(app, this);
         screen("Floors & tables", plan.view());
         backAsks(plan::dirty, "You moved tables without saving the layout.");
     }
 
+    /** Reasons offered when refunding or voiding. */
     private void reasons() {
         TableView<MaintenanceStore.Reason> table =
                 table("No reasons. Refunds and voids will not ask for one.");
@@ -289,6 +301,7 @@ public final class MaintenancePage {
         screen("Cancel reasons", table, add("Add reason", () -> reasonForm(null)));
     }
 
+    /** Add or edit a reason. */
     private void reasonForm(MaintenanceStore.Reason reason) {
         TextField text = new TextField(reason == null ? "" : reason.text());
         form(
@@ -301,6 +314,7 @@ public final class MaintenancePage {
                 text);
     }
 
+    /** Report: all users. */
     private void userReport() {
         TableView<MaintenanceStore.Account> table = table("No users.");
         column(table, "Name", MaintenanceStore.Account::name);
@@ -310,6 +324,7 @@ public final class MaintenancePage {
         screen("Users", table);
     }
 
+    /** Report: sales per user. */
     private void salesByUser() {
         TableView<MaintenanceStore.UserSales> table = table("No completed sales in this period.");
         column(table, "User", MaintenanceStore.UserSales::user);
@@ -319,6 +334,7 @@ public final class MaintenancePage {
         dated("Sales by user", table, store::salesByUser);
     }
 
+    /** Report: refunds, voids and removed items. */
     private void voidsByUser() {
         TableView<MaintenanceStore.VoidEntry> table =
                 table("Nothing was voided or refunded in this period.");
@@ -331,6 +347,7 @@ public final class MaintenancePage {
         dated("Voids by user", table, store::voidsByUser);
     }
 
+    /** Report: cash and card per user. */
     private void paymentsByUser() {
         TableView<MaintenanceStore.UserPayments> table =
                 table("No completed sales in this period.");
@@ -341,6 +358,7 @@ public final class MaintenancePage {
         dated("User-wise payments", table, store::paymentsByUser);
     }
 
+    /** A report screen with a date filter. */
     private <T> void dated(
             String title, TableView<T> table, Function<ReportDateFilter.Period, List<T>> rows) {
         Label range = new Label();
@@ -357,6 +375,7 @@ public final class MaintenancePage {
         screen(title, table, range, filter);
     }
 
+    /** An empty table with a message. */
     private <T> TableView<T> table(String empty) {
         TableView<T> table = new TableView<>();
         table.setId("maintenance-table");
@@ -365,12 +384,14 @@ public final class MaintenancePage {
         return table;
     }
 
+    /** Adds a text column. */
     private <T> void column(TableView<T> table, String title, Function<T, String> value) {
         TableColumn<T, String> column = new TableColumn<>(title);
         column.setCellValueFactory(v -> new SimpleStringProperty(value.apply(v.getValue())));
         table.getColumns().add(column);
     }
 
+    /** Adds the Edit and trash buttons column. */
     private <T> void actions(TableView<T> table, Consumer<T> edit, Consumer<T> delete) {
         TableColumn<T, Void> column = new TableColumn<>("Actions");
         column.setSortable(false);
@@ -405,6 +426,7 @@ public final class MaintenancePage {
         table.getColumns().add(column);
     }
 
+    /** Fills a table. */
     private <T> void load(TableView<T> table, java.util.function.Supplier<List<T>> rows) {
         try {
             table.getItems().setAll(rows.get());
@@ -413,6 +435,7 @@ public final class MaintenancePage {
         }
     }
 
+    /** The purple "Add" button. */
     private Button add(String text, Runnable open) {
         Button button = ScreenUtil.primary(text);
         button.setId("maintenance-add");
@@ -420,6 +443,7 @@ public final class MaintenancePage {
         return button;
     }
 
+    /** Confirms, deletes and reloads. */
     public void confirmDelete(String heading, String text, Runnable delete, Runnable refresh) {
         ScreenUtil.confirmInApp(
                 heading,
@@ -435,6 +459,7 @@ public final class MaintenancePage {
                 });
     }
 
+    /** A popup form with Cancel and Save. */
     public void form(String title, Runnable save, Node... fields) {
         StackPane overlay = new StackPane();
         overlay.getStyleClass().add("modal-overlay");

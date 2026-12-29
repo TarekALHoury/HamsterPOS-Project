@@ -9,8 +9,9 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.function.Consumer;
 
-/** Shared inclusive date selection for report pages. Weeks start on Monday. */
+/** The date drop-down used by the reports: Today, This week, a custom range and so on. */
 public final class ReportDateFilter extends MenuButton {
+    /** A range of days. */
     public record Period(LocalDate start, LocalDate end) {
         public Period {
             if (start == null || end == null || end.isBefore(start))
@@ -18,10 +19,12 @@ public final class ReportDateFilter extends MenuButton {
                         "Choose an end date on or after the start date.");
         }
 
+        /** Whether a day is inside the range. */
         public boolean contains(LocalDate date) {
             return !date.isBefore(start) && !date.isAfter(end);
         }
 
+        /** Text such as "Dec 1 – Dec 29". */
         public String label() {
             var format = DateTimeFormatter.ofPattern("MMM d, yyyy");
             return start.equals(end)
@@ -29,6 +32,7 @@ public final class ReportDateFilter extends MenuButton {
                     : start.format(format) + " – " + end.format(format);
         }
 
+        /** The SQL condition that keeps only rows in the range. */
         public String sql(String expression) {
             return "substr(" + expression + ",1,10) BETWEEN '" + start + "' AND '" + end + "'";
         }
@@ -36,6 +40,7 @@ public final class ReportDateFilter extends MenuButton {
 
     private Period period;
 
+    /** With the usual choices. */
     public ReportDateFilter(String selection, Period period, Consumer<ReportDateFilter> changed) {
         this(
                 selection,
@@ -52,6 +57,7 @@ public final class ReportDateFilter extends MenuButton {
                 });
     }
 
+    /** With a chosen list of choices. */
     public ReportDateFilter(
             String selection, Period period, Consumer<ReportDateFilter> changed, String[] presets) {
         super(selection);
@@ -74,10 +80,12 @@ public final class ReportDateFilter extends MenuButton {
         }
     }
 
+    /** The selected range. */
     public Period period() {
         return period;
     }
 
+    /** Turns a choice such as "Last Month" into dates. */
     public static Period preset(String name, LocalDate today) {
         LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         LocalDate month = today.withDayOfMonth(1);
@@ -94,6 +102,7 @@ public final class ReportDateFilter extends MenuButton {
         };
     }
 
+    /** Popup to pick a start and end date. */
     private void custom(LocalDate from, LocalDate to, Consumer<Period> chosen) {
         Dialog<LocalDate[]> dialog = new Dialog<>();
         dialog.setTitle("Custom Date Range");

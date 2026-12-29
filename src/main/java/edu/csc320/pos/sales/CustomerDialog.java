@@ -14,10 +14,12 @@ import javafx.scene.layout.*;
 
 import java.util.Arrays;
 
-/** Small in-app customer picker used by the receipt panel. */
+/** Popup to attach a customer to the order, or create a new one. */
 public final class CustomerDialog {
+    /** Not meant to be created. */
     private CustomerDialog() {}
 
+    /** Builds the popup with a searchable list and a new-customer form. */
     public static void show(AppState app, Runnable changed) {
         StackPane host = currentHost();
         if (host == null) return;
@@ -203,6 +205,7 @@ public final class CustomerDialog {
         showPicker.run();
     }
 
+    /** First letters of the name, for the round avatar. */
     private static String initials(String name) {
         return Arrays.stream(name.trim().split("\\s+"))
                 .filter(w -> !w.isEmpty())
@@ -211,10 +214,12 @@ public final class CustomerDialog {
                 .reduce("", String::concat);
     }
 
+    /** Saves the order so the customer change is kept. */
     private static void persist(AppState app) {
         if (!app.cart().isEmpty()) app.persistCurrentTableOrder();
     }
 
+    /** The window layer popups are added to. */
     private static StackPane currentHost() {
         for (javafx.stage.Window w : javafx.stage.Window.getWindows())
             if (w.isShowing()

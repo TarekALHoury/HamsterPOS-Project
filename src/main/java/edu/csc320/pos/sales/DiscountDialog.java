@@ -13,10 +13,12 @@ import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.SVGPath;
 
-/** In-app discount editor. Discount arithmetic stays in CartItem and AppState. */
+/** Popup with a number pad for a percentage or fixed discount, on one line or the whole order. */
 public final class DiscountDialog {
+    /** Not meant to be created. */
     private DiscountDialog() {}
 
+    /** Discount for the current sale. */
     public static void show(AppState app, CartItem selected, Runnable applied) {
         if (!(app.user() != null && app.cart() != null) || app.cart().isEmpty()) {
             ScreenUtil.error("Cart is empty", "Add an item before applying a discount.");
@@ -33,6 +35,7 @@ public final class DiscountDialog {
                 });
     }
 
+    /** The general version, also used for inventory tickets. */
     public static void show(
             AppState app,
             CartItem selected,
@@ -198,6 +201,7 @@ public final class DiscountDialog {
         host.getChildren().add(overlay);
     }
 
+    /** Adds an icon to a toggle button. */
     private static void decorate(ToggleButton button, String text, String path) {
         SVGPath icon = new SVGPath();
         icon.setContent(path);
@@ -217,6 +221,7 @@ public final class DiscountDialog {
                 "-fx-font-size:16px;-fx-font-weight:bold;-fx-background-radius:8;-fx-effect:dropshadow(gaussian,rgba(0,0,0,.28),0,0,3,4);");
     }
 
+    /** The window layer popups are added to. */
     private static Node appRoot(CartItem ignored, AppState app) {
         for (javafx.stage.Window w : javafx.stage.Window.getWindows())
             if (w.isShowing()
@@ -225,12 +230,14 @@ public final class DiscountDialog {
         return null;
     }
 
+    /** Shows what was typed as % or money. */
     private static void updateAmount(
             Label label, StringBuilder input, boolean percent, AppState app) {
         String value = input.isEmpty() ? "0" : input.toString();
         label.setText(percent ? value + "%" : app.primaryMoney(parse(value)));
     }
 
+    /** Text to number, 0 if invalid. */
     private static double parse(String value) {
         try {
             return Double.parseDouble(value);

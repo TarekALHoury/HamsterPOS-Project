@@ -8,6 +8,7 @@ import java.util.*;
 
 /** Stock levels, limits and history for the Current stock report. */
 public final class CurrentStockStore {
+    /** A product's stock settings. */
     public record Row(
             int id,
             String name,
@@ -17,23 +18,28 @@ public final class CurrentStockStore {
             Integer max,
             String oversell,
             boolean tracked) {
+        /** Below the minimum. */
         public boolean low() {
             return tracked && quantity < min;
         }
 
+        /** Above the maximum. */
         public boolean over() {
             return tracked && max != null && quantity > max;
         }
     }
 
+    /** One stock change. */
     public record Movement(String when, int change, String reason) {}
 
     private final Database db;
 
+    /** Works on the shared database connection. */
     public CurrentStockStore(Database db) {
         this.db = db;
     }
 
+    /** All active products with their stock. */
     public List<Row> rows() {
         List<Row> rows = new ArrayList<>();
         try (var s = db.connection().createStatement();
@@ -62,7 +68,7 @@ public final class CurrentStockStore {
         }
     }
 
-    /** Saves every edited row together; quantity changes are written to stock history. */
+    /** Saves the edited rows together and records quantity changes. */
     public void save(List<Row> edited) {
         for (Row row : edited) {
             if (row.min() < 0)
@@ -127,6 +133,7 @@ public final class CurrentStockStore {
         }
     }
 
+    /** Undoes the transaction. */
     private void rollback(Connection c) {
         try {
             c.rollback();
@@ -134,6 +141,7 @@ public final class CurrentStockStore {
         }
     }
 
+    /** Stock changes of one product. */
     public List<Movement> history(int productId) {
         List<Movement> history = new ArrayList<>();
         try (var p =

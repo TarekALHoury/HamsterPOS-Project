@@ -9,10 +9,12 @@ import java.util.*;
 public final class AddOnData {
     private final Database db;
 
+    /** Works on the shared database connection. */
     public AddOnData(Database db) {
         this.db = db;
     }
 
+    /** The add-ons offered when this product is chosen. */
     public List<AddOn> addOnsForProduct(int productId) {
         List<AddOn> out = new ArrayList<>();
         try (PreparedStatement p =
@@ -38,6 +40,7 @@ public final class AddOnData {
         }
     }
 
+    /** Every active add-on. */
     public List<AddOn> allAddOns() {
         List<AddOn> out = new ArrayList<>();
         try (Statement s = db.connection().createStatement();
@@ -58,6 +61,7 @@ public final class AddOnData {
         }
     }
 
+    /** Creates an add-on and returns its id. */
     public int addAddOn(String group, String name, double price, boolean required) {
         try (PreparedStatement p =
                 db.connection()
@@ -78,6 +82,7 @@ public final class AddOnData {
         }
     }
 
+    /** Offers an add-on with a product. */
     public void assignAddOn(int productId, int addOnId) {
         db.execute(
                 "INSERT OR IGNORE INTO product_addons(product_id,addon_id) VALUES(?,?)",
@@ -85,6 +90,7 @@ public final class AddOnData {
                 addOnId);
     }
 
+    /** Names of the option groups, such as Size or Extras. */
     public List<String> addOnGroups() {
         List<String> out = new ArrayList<>();
         try (Statement s = db.connection().createStatement();
@@ -99,6 +105,7 @@ public final class AddOnData {
         }
     }
 
+    /** Which groups a product currently offers. */
     public Set<String> assignedAddOnGroups(int productId) {
         Set<String> out = new LinkedHashSet<>();
         try (PreparedStatement p =
@@ -116,6 +123,7 @@ public final class AddOnData {
         }
     }
 
+    /** Replaces the groups a product offers, all in one transaction. */
     public void setProductAddOnGroups(int productId, Set<String> groups) {
         try {
             db.connection().setAutoCommit(false);

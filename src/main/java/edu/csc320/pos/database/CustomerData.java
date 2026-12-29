@@ -9,10 +9,12 @@ import java.util.*;
 public final class CustomerData {
     private final Database db;
 
+    /** Works on the shared database connection. */
     public CustomerData(Database db) {
         this.db = db;
     }
 
+    /** Customers whose name or phone contains the search text. */
     public List<Customer> customers(String search) {
         List<Customer> out = new ArrayList<>();
         try (PreparedStatement p =
@@ -32,6 +34,7 @@ public final class CustomerData {
         }
     }
 
+    /** Creates a customer and returns it. */
     public Customer addCustomer(String name, String phone) {
         if (name == null || name.isBlank())
             throw new IllegalArgumentException("Customer name is required.");

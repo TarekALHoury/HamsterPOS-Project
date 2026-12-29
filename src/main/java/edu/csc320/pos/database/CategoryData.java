@@ -9,10 +9,12 @@ import java.util.*;
 public final class CategoryData {
     private final Database db;
 
+    /** Works on the shared database connection. */
     public CategoryData(Database db) {
         this.db = db;
     }
 
+    /** Looks up a category id by its name (0 if not found). */
     public int categoryId(String name) throws SQLException {
         try (PreparedStatement p =
                 db.connection().prepareStatement("SELECT id FROM categories WHERE name=?")) {
@@ -23,6 +25,7 @@ public final class CategoryData {
         }
     }
 
+    /** All categories in display order; activeOnly hides disabled ones. */
     public List<Category> categories(boolean activeOnly) {
         List<Category> out = new ArrayList<>();
         String sql =
@@ -44,16 +47,19 @@ public final class CategoryData {
         }
     }
 
+    /** Adds a category at the end of the list. */
     public void addCategory(String name) {
         saveCategory(null, name, nextCategoryOrder());
     }
 
+    /** Changes the name and keeps the position. */
     public void renameCategory(int id, String name) {
         Category current =
                 categories(false).stream().filter(c -> c.id() == id).findFirst().orElseThrow();
         saveCategory(id, name, current.displayOrder());
     }
 
+    /** Adds (id null) or updates a category, checking that the name and position are valid. */
     public void saveCategory(Integer id, String name, int order) {
         if (name == null || name.isBlank())
             throw new IllegalArgumentException("Category name is required.");
@@ -93,6 +99,7 @@ public final class CategoryData {
         }
     }
 
+    /** The position after the last category. */
     public int nextCategoryOrder() {
         try (Statement s = db.connection().createStatement();
                 ResultSet r =
@@ -103,6 +110,7 @@ public final class CategoryData {
         }
     }
 
+    /** Deletes a category, but only when no product uses it. */
     public void deleteCategory(int id) {
         try (PreparedStatement check =
                 db.connection()

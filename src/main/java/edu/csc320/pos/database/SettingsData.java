@@ -9,10 +9,12 @@ import java.util.*;
 public final class SettingsData {
     private final Database db;
 
+    /** Works on the shared database connection. */
     public SettingsData(Database db) {
         this.db = db;
     }
 
+    /** The saved value for a key, or empty text if there is none. */
     public String setting(String key) {
         try (PreparedStatement p =
                 db.connection().prepareStatement("SELECT value FROM settings WHERE key=?")) {
@@ -25,6 +27,7 @@ public final class SettingsData {
         }
     }
 
+    /** Inserts or replaces a setting. Opening cash is checked so it can never be negative. */
     public void saveSetting(String key, String value) {
         if (key.equals("opening_cash")) {
             double amount = Double.parseDouble(value);

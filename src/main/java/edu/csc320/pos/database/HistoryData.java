@@ -10,10 +10,12 @@ import java.util.*;
 public final class HistoryData {
     private final Database db;
 
+    /** Works on the shared database connection. */
     public HistoryData(Database db) {
         this.db = db;
     }
 
+    /** The current items of a paid ticket, using the latest correction if it was edited. */
     public List<CartItem> ticketCart(int orderId) {
         int revision = latestTicketRevision(orderId);
         return revision == 0
@@ -27,6 +29,7 @@ public final class HistoryData {
                                 revision);
     }
 
+    /** Id of the newest correction of a ticket, or 0 if never edited. */
     private int latestTicketRevision(int orderId) {
         try (PreparedStatement p =
                 db.connection()
@@ -42,6 +45,7 @@ public final class HistoryData {
         }
     }
 
+    /** Paid, refunded and voided tickets for Order History, filtered by the search text. */
     public List<SaleSummary> sales(String search) {
         List<SaleSummary> out = new ArrayList<>();
         String q = "%" + search.toLowerCase() + "%";
@@ -78,7 +82,7 @@ public final class HistoryData {
         }
     }
 
-    /** Read-only receipt values, including older sales without individual payment rows. */
+    /** The money figures printed on a receipt. */
     public record ReceiptTotals(
             double subtotal,
             double discount,
@@ -87,6 +91,7 @@ public final class HistoryData {
             Double paymentAmount,
             Double change) {}
 
+    /** Totals for one receipt, taking corrections into account. */
     public ReceiptTotals receiptTotals(int orderId) {
         try (PreparedStatement p =
                 db.connection()
@@ -126,11 +131,13 @@ public final class HistoryData {
         }
     }
 
+    /** Reads a number column that may be empty. */
     private Double nullableAmount(ResultSet r, int column) throws SQLException {
         double value = r.getDouble(column);
         return r.wasNull() ? null : value;
     }
 
+    /** The lines shown on a receipt. */
     public List<SaleLine> saleLines(int orderId) {
         List<SaleLine> out = new ArrayList<>();
         int revision = latestTicketRevision(orderId);
@@ -158,7 +165,10 @@ public final class HistoryData {
         }
     }
 
-    /** Correct paid ticket contents without changing its total, payments, or original register. */
+    /**
+     * Saves an edit of a paid ticket as a new revision and adjusts stock. The original sale and
+     * payment are never overwritten.
+     */
     public void correctPaidTicket(
             int orderId, User editor, List<CartItem> corrected, double orderDiscount) {
         if (corrected.isEmpty())
@@ -293,10 +303,12 @@ public final class HistoryData {
         }
     }
 
+    /** Refund without a user. Used by tests only. */
     public void refund(int orderId, String reason) {
         refund(orderId, reason, null);
     }
 
+    /** Marks a sale refunded. The screens use OrderReversalStore instead. */
     public void refund(int orderId, String reason, User user) {
         try {
             db.connection().setAutoCommit(false);
@@ -330,10 +342,12 @@ public final class HistoryData {
         }
     }
 
+    /** Marks a sale voided. The screens use OrderReversalStore instead. */
     public void voidSale(int orderId) {
         db.execute("UPDATE orders SET status='VOIDED' WHERE id=? AND status='COMPLETED'", orderId);
     }
 
+    /** Quantity and amount sold per product. */
     public List<ProductSales> productSales() {
         List<ProductSales> out = new ArrayList<>();
         try (Statement s = db.connection().createStatement();

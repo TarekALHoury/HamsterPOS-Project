@@ -11,20 +11,25 @@ import javafx.scene.layout.*;
 
 import java.util.*;
 
-/** Register overview with live figures and historical reports. */
+/**
+ * Close Cash: totals of the open register, sales by payment, category and product, and closing it.
+ */
 public class CloseCashPage {
     private final AppState app;
     private final RegisterStore store;
 
+    /** Keeps the app state and register data. */
     public CloseCashPage(AppState app) {
         this.app = app;
         store = app.db().registers();
     }
 
+    /** Shows the open register. */
     public Parent view() {
         return view(store.active().number());
     }
 
+    /** Shows any register by number (closed ones are read-only). */
     public Parent view(int number) {
         var session = store.session(number);
         var summary = store.summary(number);
@@ -141,6 +146,7 @@ public class CloseCashPage {
         return ScreenUtil.shell(app, "Close Cash", scroll);
     }
 
+    /** Name in the previous registers list, such as "Register #1 (date)". */
     private String registerLabel(int number) {
         var opened = java.time.LocalDateTime.parse(store.session(number).openedAt());
         return "Register #"
@@ -152,6 +158,7 @@ public class CloseCashPage {
                 + ")";
     }
 
+    /** Rows of the payments table. */
     private List<RegisterStore.AmountRow> paymentRows(RegisterStore.Summary s) {
         return List.of(
                         new RegisterStore.AmountRow("Cash", s.cashSales()),
@@ -164,6 +171,7 @@ public class CloseCashPage {
                 .toList();
     }
 
+    /** A "title ... value" row. */
     private HBox metric(String title, Object value) {
         Label a = new Label(title), b = new Label(String.valueOf(value));
         Region gap = new Region();
@@ -173,10 +181,12 @@ public class CloseCashPage {
         return row;
     }
 
+    /** A card with a heading and a table. */
     private VBox section(String title, TableView<?> table) {
         return ScreenUtil.card(ScreenUtil.heading(title), table);
     }
 
+    /** Table of names and amounts. */
     private TableView<RegisterStore.AmountRow> amountTable(
             String first, List<RegisterStore.AmountRow> values) {
         TableView<RegisterStore.AmountRow> t = new TableView<>();
@@ -193,6 +203,7 @@ public class CloseCashPage {
         return t;
     }
 
+    /** Table of products, quantities and amounts. */
     private TableView<RegisterStore.ProductRow> productTable(
             List<RegisterStore.ProductRow> values) {
         TableView<RegisterStore.ProductRow> t = new TableView<>();
@@ -213,10 +224,12 @@ public class CloseCashPage {
         return t;
     }
 
+    /** Formats a price. */
     private String money(double n) {
         return app.primaryMoney(n);
     }
 
+    /** Builds the register report and prints it. */
     private void report(int number) {
         var s = store.session(number);
         var z = store.summary(number);

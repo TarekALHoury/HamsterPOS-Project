@@ -14,7 +14,9 @@ import javafx.scene.shape.SVGPath;
 
 import java.util.*;
 
-/** Floors and tables: drag tables into place, then save the layout. */
+/**
+ * Floors and tables: drag table cards into place, add, edit and delete them, then save the layout.
+ */
 public final class FloorPlanPage {
     private final AppState app;
     private final MaintenanceStore store;
@@ -36,16 +38,19 @@ public final class FloorPlanPage {
     private String floor;
     private MaintenanceStore.Table selected;
 
+    /** Keeps the app state. */
     public FloorPlanPage(AppState app, MaintenancePage owner) {
         this.app = app;
         this.owner = owner;
         store = new MaintenanceStore(app.db());
     }
 
+    /** Whether tables were moved without saving. */
     public boolean dirty() {
         return !moved.isEmpty();
     }
 
+    /** Builds the toolbar and the floor area. */
     public Parent view() {
         save.setId("layout-save");
         cancel.setId("layout-cancel");
@@ -109,6 +114,7 @@ public final class FloorPlanPage {
         return body;
     }
 
+    /** Reads the floors and tables again. */
     private void load() {
         List<String> floors = app.db().tableData().floors();
         if (floor == null || !floors.contains(floor))
@@ -154,6 +160,7 @@ public final class FloorPlanPage {
         render();
     }
 
+    /** Redraws the cards. */
     private void render() {
         spots = FloorLayout.arrange(tables, moved);
         // One spare row below the last table gives somewhere to drag to.
@@ -194,6 +201,7 @@ public final class FloorPlanPage {
         addMany.setDisable(floor == null);
     }
 
+    /** A table card that can be dragged. */
     private VBox card(MaintenanceStore.Table table) {
         VBox card =
                 TablesPage.card(
@@ -246,7 +254,7 @@ public final class FloorPlanPage {
         return card;
     }
 
-    /** Drops a table into a slot; a table already there takes the dragged one's place. */
+    /** Drops a table into a slot, swapping with any table there. */
     private void move(MaintenanceStore.Table table, FloorLayout.Spot target) {
         var from = spots.get(table.id());
         for (var other : tables)
@@ -255,12 +263,14 @@ public final class FloorPlanPage {
         place(table, target);
     }
 
+    /** Remembers an unsaved new position. */
     private void place(MaintenanceStore.Table table, FloorLayout.Spot spot) {
         if (table.x() != null && spot.column() == table.x() && spot.row() == table.y())
             moved.remove(table.id());
         else moved.put(table.id(), spot);
     }
 
+    /** The red delete button on the selected table. */
     private Button trash(MaintenanceStore.Table table, VBox card) {
         SVGPath bin = new SVGPath();
         bin.setContent("M3 5 H19 M7 5 V2 H15 V5 M5 5 L6 20 H16 L17 5 M9 8 V17 M13 8 V17");
@@ -284,6 +294,7 @@ public final class FloorPlanPage {
         return button;
     }
 
+    /** Add or rename a floor. */
     private void floorForm(String existing) {
         TextField name = new TextField(existing == null ? "" : existing);
         owner.form(
@@ -299,6 +310,7 @@ public final class FloorPlanPage {
                 name);
     }
 
+    /** The next free table number. */
     private int nextNumber() {
         return store.tables().stream()
                         .map(t -> t.name().replaceAll("\\D", ""))
@@ -309,6 +321,7 @@ public final class FloorPlanPage {
                 + 1;
     }
 
+    /** Add or edit a table. */
     private void tableForm(MaintenanceStore.Table table) {
         TextField name = new TextField(table == null ? "Table " + nextNumber() : table.name()),
                 seats = new TextField(table == null ? "4" : String.valueOf(table.seats()));
@@ -335,6 +348,7 @@ public final class FloorPlanPage {
                 where);
     }
 
+    /** Add several tables at once. */
     private void multipleForm() {
         TextField count = new TextField("4"), seats = new TextField("4");
         owner.form(

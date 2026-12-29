@@ -31,14 +31,17 @@ public class SettingsPage {
     private final Button save = ScreenUtil.primary("Save changes"), discard = new Button("Discard");
     private String savedState = "";
 
+    /** Keeps the app state. */
     public SettingsPage(AppState app) {
         this.app = app;
     }
 
+    /** Whether there are unsaved changes. */
     public boolean dirty() {
         return !state().equals(savedState);
     }
 
+    /** Builds the four setting sections. */
     public Parent view() {
         restaurant.setId("settings-name");
         rate.setId("settings-rate");
@@ -105,6 +108,7 @@ public class SettingsPage {
         return page;
     }
 
+    /** Fills the form with the saved values. */
     private void load() {
         CurrencySettings currencies = app.currencySettings();
         restaurant.setText(app.db().settings().setting("restaurant_name"));
@@ -117,6 +121,7 @@ public class SettingsPage {
         changed();
     }
 
+    /** All form values as one text, used to detect changes. */
     private String state() {
         return String.join(
                 "\n",
@@ -128,6 +133,7 @@ public class SettingsPage {
                 "" + dark.isSelected());
     }
 
+    /** Enables Save and updates the exchange example. */
     private void changed() {
         boolean dirty = dirty();
         save.setDisable(!dirty);
@@ -145,6 +151,7 @@ public class SettingsPage {
         }
     }
 
+    /** Checks and saves the settings. */
     private void save() {
         try {
             if (restaurant.getText().isBlank())
@@ -182,7 +189,7 @@ public class SettingsPage {
         }
     }
 
-    /** 90000.0 is shown as 90000. */
+    /** Removes a trailing ".0". */
     private static String plain(String number) {
         try {
             return new BigDecimal(number.trim()).stripTrailingZeros().toPlainString();
@@ -191,6 +198,7 @@ public class SettingsPage {
         }
     }
 
+    /** A titled settings card. */
     private VBox section(String path, String title, String subtitle, Node... content) {
         SVGPath icon = new SVGPath();
         icon.setContent(path);
@@ -211,6 +219,7 @@ public class SettingsPage {
         return card;
     }
 
+    /** A label above an input. */
     private VBox field(String title, Node input) {
         Label label = new Label(title);
         label.getStyleClass().add("form-label");
@@ -218,6 +227,7 @@ public class SettingsPage {
         return new VBox(5, label, input);
     }
 
+    /** An input with text before and after it. */
     private HBox unit(String before, TextField input, String after) {
         HBox.setHgrow(input, Priority.ALWAYS);
         Label first = new Label(before), last = new Label(after);
@@ -228,6 +238,7 @@ public class SettingsPage {
         return row;
     }
 
+    /** A label with a switch. */
     private HBox switchRow(String title, ToggleButton toggle) {
         Region gap = new Region();
         HBox.setHgrow(gap, Priority.ALWAYS);

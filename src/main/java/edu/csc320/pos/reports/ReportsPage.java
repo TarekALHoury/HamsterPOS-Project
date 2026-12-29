@@ -12,13 +12,16 @@ import javafx.scene.chart.*;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
+/** The Reports screen: four tabs (Dashboard, Sales profit, Transactions, Current stock). */
 public class ReportsPage {
     private final AppState app;
 
+    /** Keeps the app state. */
     public ReportsPage(AppState app) {
         this.app = app;
     }
 
+    /** Builds the tab buttons and shows the chosen report. */
     public Parent view() {
         StackPane content = new StackPane();
         HBox navigation = new HBox(8);
@@ -50,12 +53,14 @@ public class ReportsPage {
         return ScreenUtil.shell(app, "Reports", body);
     }
 
+    /** Old helper. Not used by the current screen. */
     private Tab tab(String name, javafx.scene.Node content) {
         Tab t = new Tab(name, content);
         t.setClosable(false);
         return t;
     }
 
+    /** Old summary report. Not used by the current screen. */
     private VBox overview() {
         double sales = app.db().cashData().completedSalesToday(),
                 refunds = app.db().cashData().refundsToday();
@@ -70,12 +75,14 @@ public class ReportsPage {
         return b;
     }
 
+    /** Old large number label. Not used by the current screen. */
     private Label big(String s) {
         Label l = new Label(s);
         l.getStyleClass().add("report-number");
         return l;
     }
 
+    /** Old product chart. Not used by the current screen. */
     private BarChart<String, Number> productReport() {
         CategoryAxis x = new CategoryAxis();
         NumberAxis y = new NumberAxis();
@@ -89,6 +96,7 @@ public class ReportsPage {
         return chart;
     }
 
+    /** Old sales table. Not used by the current screen. */
     private TableView<SaleSummary> transactions() {
         TableView<SaleSummary> t = new TableView<>();
         TableColumn<SaleSummary, String> id = new TableColumn<>("Receipt");
@@ -111,6 +119,7 @@ public class ReportsPage {
         return t;
     }
 
+    /** Old refunds table. Not used by the current screen. */
     private TableView<SaleSummary> refunds() {
         TableView<SaleSummary> t = transactions();
         t.setItems(
@@ -121,6 +130,7 @@ public class ReportsPage {
         return t;
     }
 
+    /** Formats a price. */
     private String money(double n) {
         return app.primaryMoney(n);
     }

@@ -10,10 +10,12 @@ import java.util.*;
 public final class ProductData {
     private final Database db;
 
+    /** Works on the shared database connection. */
     public ProductData(Database db) {
         this.db = db;
     }
 
+    /** Removes a product and its add-on links. A product with sales history cannot be deleted. */
     public void deleteProduct(int id) {
         try {
             db.connection().setAutoCommit(false);
@@ -33,6 +35,7 @@ public final class ProductData {
         }
     }
 
+    /** All products as short Product records. */
     public List<Product> products(boolean activeOnly) {
         List<Product> out = new ArrayList<>();
         String sql =
@@ -46,6 +49,7 @@ public final class ProductData {
         }
     }
 
+    /** Active products for the Sales grid, filtered by category (0 = all) and search text. */
     public List<Product> productsByCategory(int categoryId, String search) {
         List<Product> out = new ArrayList<>();
         try (PreparedStatement p =
@@ -65,6 +69,7 @@ public final class ProductData {
         }
     }
 
+    /** Builds a Product from one database row. */
     public Product product(ResultSet r) throws SQLException {
         return new Product(
                 r.getInt("id"),
@@ -77,6 +82,7 @@ public final class ProductData {
                 r.getBoolean("track_stock"));
     }
 
+    /** Quick insert used for the starting menu. */
     public void addProduct(int categoryId, String name, double price, int stock) {
         db.execute(
                 "INSERT INTO products(category_id,name,price,stock) VALUES(?,?,?,?)",
@@ -86,6 +92,7 @@ public final class ProductData {
                 stock);
     }
 
+    /** Updates the basic fields. Not used by any screen at the moment. */
     public void updateProduct(Product p) {
         db.execute(
                 "UPDATE products SET category_id=?,name=?,price=?,active=? WHERE id=?",
@@ -96,6 +103,7 @@ public final class ProductData {
                 p.id());
     }
 
+    /** Products with all their fields, searched by name or barcode (Products screen). */
     public List<ProductDetails> productDetailsList(String search) {
         List<ProductDetails> out = new ArrayList<>();
         try (PreparedStatement p =
@@ -115,6 +123,7 @@ public final class ProductData {
         }
     }
 
+    /** One product with all its fields, or null. */
     public ProductDetails productDetails(int id) {
         try (PreparedStatement p =
                 db.connection().prepareStatement("SELECT * FROM products WHERE id=?")) {
@@ -127,6 +136,7 @@ public final class ProductData {
         }
     }
 
+    /** Builds a ProductDetails from one database row. */
     private ProductDetails productDetails(ResultSet r) throws SQLException {
         return new ProductDetails(
                 r.getInt("id"),
@@ -142,6 +152,7 @@ public final class ProductData {
                 r.getString("image_path"));
     }
 
+    /** Adds (id 0) or updates a product from the Products form and returns its id. */
     public int saveProduct(ProductDetails d) {
         if (d.name() == null || d.name().isBlank())
             throw new IllegalArgumentException("Product name is required.");
@@ -178,6 +189,7 @@ public final class ProductData {
         }
     }
 
+    /** Puts the form values into the ? marks of the insert or update statement. */
     private void setProductDetails(PreparedStatement p, ProductDetails d, boolean includeId)
             throws SQLException {
         p.setInt(1, d.categoryId());
@@ -193,6 +205,7 @@ public final class ProductData {
         if (includeId) p.setInt(11, d.id());
     }
 
+    /** Adds or removes stock and records why. Not used by any screen at the moment. */
     public void adjustStock(int productId, int change, String reason) {
         try {
             db.connection().setAutoCommit(false);
@@ -213,6 +226,7 @@ public final class ProductData {
         }
     }
 
+    /** The stock history of all products, newest first. */
     public List<StockMovement> movements() {
         List<StockMovement> out = new ArrayList<>();
         try (Statement s = db.connection().createStatement();
@@ -234,6 +248,7 @@ public final class ProductData {
         }
     }
 
+    /** Stops a sale that needs more than is in stock, unless the product may be oversold. */
     public void validateStock(List<CartItem> cart) {
         Map<Integer, Integer> quantities = new HashMap<>();
         for (CartItem item : cart)
@@ -256,7 +271,7 @@ public final class ProductData {
     }
 
     /**
-     * Allow always sells past zero, Block never does, Default follows the "Oversell all" switch.
+     * Whether a product may be sold below zero: Allow, Block, or follow the "Oversell all" switch.
      */
     public boolean canOversell(int productId) {
         try (PreparedStatement p =

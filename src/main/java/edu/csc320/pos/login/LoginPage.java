@@ -12,16 +12,19 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.*;
 
+/** The first screen: the user types a PIN on a keypad or the keyboard. */
 public class LoginPage {
     private static final int MAX_PIN_LENGTH = 8;
     private final AppState app;
     private final StringBuilder pin = new StringBuilder();
     private final Label indicator = new Label();
 
+    /** Keeps the app state. */
     public LoginPage(AppState app) {
         this.app = app;
     }
 
+    /** Builds the keypad screen. */
     public Parent view() {
         Label title = new Label("Enter PIN");
         title.getStyleClass().add("login-title");
@@ -63,28 +66,33 @@ public class LoginPage {
         return root;
     }
 
+    /** One number button. */
     private Button digit(String value) {
         Button b = new Button(value);
         b.setOnAction(e -> appendDigit(value));
         return b;
     }
 
+    /** Adds a digit, up to the maximum PIN length. */
     private void appendDigit(String value) {
         if (pin.length() >= MAX_PIN_LENGTH) return;
         pin.append(value);
         updateIndicator();
     }
 
+    /** Removes the last digit. */
     private void deleteDigit() {
         if (pin.length() == 0) return;
         pin.deleteCharAt(pin.length() - 1);
         updateIndicator();
     }
 
+    /** Shows one dot per typed digit, never the PIN itself. */
     private void updateIndicator() {
         indicator.setText(pin.length() == 0 ? "" : "● ".repeat(pin.length()).trim());
     }
 
+    /** Lets the physical keyboard type, delete and confirm. */
     private void handleKeyboard(KeyEvent event) {
         String value = event.getText();
         if (value != null && value.matches("[0-9]")) {
@@ -99,6 +107,7 @@ public class LoginPage {
         }
     }
 
+    /** Checks the PIN and opens the tables screen, or shows an error. */
     private void login() {
         if (pin.length() < 4) {
             ScreenUtil.error("PIN too short", "Enter at least four digits.");

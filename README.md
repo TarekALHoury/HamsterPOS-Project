@@ -14,7 +14,7 @@ The database is created at `data/restaurant-pos.db` on first launch.
 
 ## Demo login
 
-- Cashier: **Demo Cashier**
+- User: **Demo Cashier** (Admin role)
 - PIN: **1234**
 
 The PIN is never stored as plain text. It is salted and hashed with PBKDF2-HMAC-SHA256. All names and sales data are fictitious.
@@ -22,3 +22,7 @@ The PIN is never stored as plain text. It is salted and hashed with PBKDF2-HMAC-
 ## Reset sample data
 
 Close the program and delete `data/restaurant-pos.db`, then launch again.
+
+## Finding your way around the code
+
+See [CODE_GUIDE.md](CODE_GUIDE.md).

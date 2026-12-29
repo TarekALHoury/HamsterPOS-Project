@@ -14,7 +14,7 @@ import javafx.scene.layout.*;
 import java.sql.*;
 import java.util.*;
 
-/** Read-only register history grouped by the user who recorded each transaction. */
+/** Tickets and totals of one register, filtered by user. */
 public class UserWiseDetailsPage {
     private final AppState app;
     private final RegisterStore store;
@@ -25,6 +25,7 @@ public class UserWiseDetailsPage {
     private final StackPane host = new StackPane();
     private int register, userId;
 
+    /** Keeps the app state. */
     public UserWiseDetailsPage(AppState app) {
         this.app = app;
         store = app.db().registers();
@@ -32,6 +33,7 @@ public class UserWiseDetailsPage {
         tickets = history.registerTable(host, this::showUser);
     }
 
+    /** Builds the screen for a register. */
     public Parent view(int selected) {
         register = selected;
         number.setText(Integer.toString(selected));
@@ -63,6 +65,7 @@ public class UserWiseDetailsPage {
         return host;
     }
 
+    /** Jumps to another register number. */
     private void search() {
         try {
             int value = Integer.parseInt(number.getText().trim());
@@ -76,6 +79,7 @@ public class UserWiseDetailsPage {
         }
     }
 
+    /** Lists the users as buttons. */
     private void refreshUsers() {
         users.getChildren().clear();
         addUser(0, "All Users");
@@ -88,6 +92,7 @@ public class UserWiseDetailsPage {
         showUser();
     }
 
+    /** One user button. */
     private void addUser(int id, String name) {
         Button button = new Button(name);
         button.setUserData(id);
@@ -100,6 +105,7 @@ public class UserWiseDetailsPage {
         users.getChildren().add(button);
     }
 
+    /** Shows the chosen user's totals and tickets. */
     private void showUser() {
         for (var node : users.getChildren()) {
             node.getStyleClass().remove("register-user-selected");

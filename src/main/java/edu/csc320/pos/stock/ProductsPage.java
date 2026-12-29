@@ -18,7 +18,10 @@ import java.io.File;
 import java.nio.file.*;
 import java.util.*;
 
-/** Searchable product master list and focused edit form. */
+/**
+ * Stock > Products: list and search products, and add, edit or delete one with its picture, price,
+ * cost, stock and option groups.
+ */
 public class ProductsPage {
     private final AppState app;
     private final ListView<ProductDetails> productList = new ListView<>();
@@ -40,10 +43,12 @@ public class ProductsPage {
     private File pendingImage;
     private String imagePath = "";
 
+    /** Keeps the app state. */
     public ProductsPage(AppState app) {
         this.app = app;
     }
 
+    /** Builds the list on the left and the form on the right. */
     public Parent view() {
         category.setItems(
                 FXCollections.observableArrayList(app.db().categoryData().categories(true)));
@@ -204,6 +209,7 @@ public class ProductsPage {
         return SectionNavigation.stock(app, "Products", body);
     }
 
+    /** Puts a label and input on one row of the form. */
     private void addField(GridPane grid, int row, String label, javafx.scene.Node field) {
         Label l = new Label(label);
         l.getStyleClass().add("form-label");
@@ -213,6 +219,7 @@ public class ProductsPage {
         if (field instanceof Region r) r.setMaxWidth(Double.MAX_VALUE);
     }
 
+    /** One tick box per option group. */
     private void buildOptionGroups() {
         for (String group : app.db().addOnData().addOnGroups()) {
             CheckBox check = new CheckBox(group);
@@ -222,6 +229,7 @@ public class ProductsPage {
         }
     }
 
+    /** Fills the list and optionally selects a product. */
     private void loadProducts(Integer selectId) {
         productList.setItems(
                 FXCollections.observableArrayList(
@@ -233,6 +241,7 @@ public class ProductsPage {
                     .ifPresent(p -> productList.getSelectionModel().select(p));
     }
 
+    /** Empties the form for a new product. */
     private void newProduct() {
         productList.getSelectionModel().clearSelection();
         selectedProduct = null;
@@ -252,6 +261,7 @@ public class ProductsPage {
         name.requestFocus();
     }
 
+    /** Shows the selected product in the form. */
     private void fillForm(ProductDetails p) {
         selectedProduct = p;
         pendingImage = null;
@@ -273,11 +283,13 @@ public class ProductsPage {
         showPreview(imageFile(p.imagePath()));
     }
 
+    /** Undoes changes in the form. */
     private void cancel() {
         if (selectedProduct == null) newProduct();
         else fillForm(app.db().productData().productDetails(selectedProduct.id()));
     }
 
+    /** Opens a file window to pick a picture. */
     private void chooseImage() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Choose product image");
@@ -292,6 +304,7 @@ public class ProductsPage {
         }
     }
 
+    /** Shows the picture next to the form. */
     private void showPreview(File file) {
         Image image = null;
         try {
@@ -303,12 +316,14 @@ public class ProductsPage {
         imagePlaceholder.setVisible(image == null);
     }
 
+    /** The picture file, or null if it is missing. */
     private File imageFile(String path) {
         if (path == null || path.isBlank()) return null;
         File file = new File(path);
         return file.isFile() ? file : null;
     }
 
+    /** Default picture for the category. */
     private String categoryImage(Category c) {
         String value = c == null ? "burger" : c.name().toLowerCase();
         String file =
@@ -322,10 +337,12 @@ public class ProductsPage {
         return "/images/products/" + file + ".png";
     }
 
+    /** Saves a newly chosen picture when the product is saved. */
     private String persistPendingImage() throws Exception {
         return pendingImage == null ? imagePath : copyProductImage(pendingImage);
     }
 
+    /** Copies the picture into data/product-images. */
     public static String copyProductImage(File source) throws Exception {
         Path folder = Path.of("data", "product-images");
         Files.createDirectories(folder);
@@ -339,6 +356,7 @@ public class ProductsPage {
         return target.toString();
     }
 
+    /** Checks the form and saves the product. */
     private void save() {
         try {
             validateForm();
@@ -379,6 +397,7 @@ public class ProductsPage {
         }
     }
 
+    /** Rejects missing name or category and invalid numbers. */
     private void validateForm() {
         if (name.getText().isBlank())
             throw new IllegalArgumentException("Product name is required.");
@@ -391,7 +410,9 @@ public class ProductsPage {
             throw new IllegalArgumentException("Buy Price cannot be negative.");
     }
 
+    /** How one product looks in the list. */
     private class ProductCell extends ListCell<ProductDetails> {
+        /** Draws the picture, name and price of a row. */
         @Override
         protected void updateItem(ProductDetails p, boolean empty) {
             super.updateItem(p, empty);
@@ -437,6 +458,7 @@ public class ProductsPage {
         }
     }
 
+    /** Formats a price. */
     private String money(double value) {
         return app.primaryMoney(value);
     }

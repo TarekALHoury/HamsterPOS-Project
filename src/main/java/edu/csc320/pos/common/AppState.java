@@ -27,7 +27,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Holds the current user/order and handles screen navigation. */
+/**
+ * What the whole app shares while running: the database, the signed-in user, the current order
+ * (cart, table, discount, customer), money formatting and switching between screens.
+ */
 public class AppState {
     private final Stage stage;
     private final Database database;
@@ -43,6 +46,7 @@ public class AppState {
     private static final DateTimeFormatter HEADER_TIME =
             DateTimeFormatter.ofPattern("MMM dd, HH:mm", Locale.ENGLISH);
 
+    /** Starts the header clock. */
     public AppState(Stage stage, Database database) {
         this.stage = stage;
         this.database = database;
@@ -55,30 +59,37 @@ public class AppState {
         clock.play();
     }
 
+    /** The database. */
     public Database db() {
         return database;
     }
 
+    /** The items of the current order. */
     public List<CartItem> cart() {
         return cart;
     }
 
+    /** The signed-in user. */
     public User user() {
         return currentUser;
     }
 
+    /** Set at sign in, cleared at logout. */
     public void setUser(User user) {
         currentUser = user;
     }
 
+    /** The table being served, or null for a fast sale. */
     public DiningTable table() {
         return currentTable;
     }
 
+    /** The saved order on screen, or null if not saved yet. */
     public Integer orderId() {
         return currentOrderId;
     }
 
+    /** Starts working on a table (loading its open order) or on a new fast sale (null). */
     public void startOrder(DiningTable table) {
         currentTable = table;
         currentOrderId = table == null ? null : table.openOrderId();
@@ -93,14 +104,12 @@ public class AppState {
         }
     }
 
+    /** Changes which saved order is on screen. */
     public void setOrderId(Integer id) {
         currentOrderId = id;
     }
 
-    /**
-     * Saves a table order as soon as it contains an item so its table shows as occupied. A fast
-     * sale is saved only once it has been held.
-     */
+    /** Saves the current order after a change. An emptied order is deleted. */
     public void persistCurrentTableOrder() {
         if (currentTable == null && currentOrderId == null) return;
         if (cart.isEmpty() && currentOrderId != null) {
@@ -134,7 +143,7 @@ public class AppState {
         startOrder(null);
     }
 
-    /** Brings a held sale back; anything already on screen is held first so it is not lost. */
+    /** Brings a held sale back, holding whatever is on screen first. */
     public void retrieveSale(int orderId) {
         if (!cart.isEmpty()) holdSale();
         else startOrder(null);
@@ -145,38 +154,47 @@ public class AppState {
         customer = state.customer();
     }
 
+    /** Order total before any discount. */
     public double subtotal() {
         return cart.stream().mapToDouble(CartItem::subtotal).sum();
     }
 
+    /** Sum of the line discounts. */
     public double itemDiscounts() {
         return cart.stream().mapToDouble(CartItem::discount).sum();
     }
 
+    /** Discount on the whole order, never more than what is left to pay. */
     public double orderDiscount() {
         return Math.min(orderDiscount, Math.max(0, subtotal() - itemDiscounts()));
     }
 
+    /** Sets the whole-order discount. */
     public void setOrderDiscount(double value) {
         orderDiscount = Math.max(0, Math.min(value, Math.max(0, subtotal() - itemDiscounts())));
     }
 
+    /** Line and order discounts together. */
     public double totalDiscount() {
         return itemDiscounts() + orderDiscount();
     }
 
+    /** What the customer pays, in USD. */
     public double total() {
         return Math.max(0, subtotal() - totalDiscount());
     }
 
+    /** Customer on this order, or null. */
     public Customer customer() {
         return customer;
     }
 
+    /** Attaches or removes a customer. */
     public void setCustomer(Customer value) {
         customer = value;
     }
 
+    /** Forgets the current order on screen (after paying or logging out). */
     public void clearOrder() {
         cart.clear();
         currentTable = null;
@@ -185,6 +203,7 @@ public class AppState {
         customer = null;
     }
 
+    /** The Clear button: empties the order and deletes its saved copy. */
     public void clearCurrentCart() {
         cart.clear();
         orderDiscount = 0;
@@ -197,6 +216,7 @@ public class AppState {
         }
     }
 
+    /** Currency choices read from settings. */
     public CurrencySettings currencySettings() {
         boolean usd = Boolean.parseBoolean(database.settings().setting("currency_usd_enabled"));
         boolean lbp = Boolean.parseBoolean(database.settings().setting("currency_lbp_enabled"));
@@ -210,38 +230,47 @@ public class AppState {
         return new CurrencySettings(usd, lbp, rate);
     }
 
+    /** Formats an amount as dollars. */
     public String usd(double value) {
         return "$" + String.format(Locale.US, "%,.2f", value);
     }
 
+    /** Converts a USD amount to Lebanese pounds and formats it. */
     public String lbp(double usdValue) {
         return String.format(Locale.US, "%,.0f LBP", usdValue * currencySettings().usdToLbp());
     }
 
+    /** USD if enabled, otherwise LBP. */
     public String primaryMoney(double usdValue) {
         return currencySettings().usdEnabled() ? usd(usdValue) : lbp(usdValue);
     }
 
+    /** Whether the dark theme is on. */
     public boolean darkMode() {
         return darkMode;
     }
 
+    /** Turns the dark theme on or off. */
     public void setDarkMode(boolean dark) {
         darkMode = dark;
     }
 
+    /** Clock text that headers bind to. */
     public ReadOnlyStringProperty currentDateTimeProperty() {
         return currentDateTime.getReadOnlyProperty();
     }
 
+    /** Refreshes the clock text. */
     private void updateClock() {
         currentDateTime.set(LocalDateTime.now().format(HEADER_TIME));
     }
 
+    /** Stops the clock when the app closes. */
     public void stop() {
         clock.stop();
     }
 
+    /** Replaces the visible screen. The window is created on the first call; popups stay on top. */
     public void show(Parent root, String title) {
         Scene scene = stage.getScene();
         boolean firstPage = scene == null;
@@ -274,18 +303,22 @@ public class AppState {
         if (firstPage) stage.show();
     }
 
+    /** Opens the sign-in screen. */
     public void showLogin() {
         show(new LoginPage(this).view(), "Login");
     }
 
+    /** Opens the floors and tables screen. */
     public void showTables() {
         show(new TablesPage(this).view(), "Tables");
     }
 
+    /** Opens the sales screen for the current order. */
     public void showSales() {
         show(new SalesPage(this).view(), "Sales");
     }
 
+    /** Opens the payment window over the sales screen. */
     public void showCheckout() {
         new CheckoutPage(this).show((StackPane) stage.getScene().getRoot());
     }

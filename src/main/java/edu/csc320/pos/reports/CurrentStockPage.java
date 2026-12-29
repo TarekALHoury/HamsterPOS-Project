@@ -14,7 +14,7 @@ import javafx.scene.layout.*;
 
 import java.util.*;
 
-/** Editable stock table: titles stay put, edited rows offer Save and Cancel. */
+/** Reports > Current stock: an editable table of quantity, minimum, maximum and oversell rule. */
 public final class CurrentStockPage {
     private static final double[] WIDTHS = {25, 9, 11, 10, 10, 13, 22};
     private static final PseudoClass EDITED = PseudoClass.getPseudoClass("edited");
@@ -26,11 +26,13 @@ public final class CurrentStockPage {
     private final List<Line> lines = new ArrayList<>();
     private final StackPane host = new StackPane();
 
+    /** Keeps the app state and stock data. */
     public CurrentStockPage(AppState app) {
         this.app = app;
         store = new CurrentStockStore(app.db());
     }
 
+    /** Builds the search, switch, Save all button and table. */
     public Parent view() {
         search.setId("stock-search");
         search.setPromptText("Search items…");
@@ -77,6 +79,7 @@ public final class CurrentStockPage {
         return host;
     }
 
+    /** A row layout with the same column widths as the titles. */
     private GridPane grid() {
         GridPane grid = new GridPane();
         grid.setHgap(8);
@@ -89,6 +92,7 @@ public final class CurrentStockPage {
         return grid;
     }
 
+    /** Creates one line per product. */
     private void load() {
         lines.clear();
         try {
@@ -100,6 +104,7 @@ public final class CurrentStockPage {
         refreshSaveAll();
     }
 
+    /** Shows the lines that match the search. */
     private void filter() {
         String query = search.getText().trim().toLowerCase(Locale.ROOT);
         rows.getChildren()
@@ -120,12 +125,14 @@ public final class CurrentStockPage {
         }
     }
 
+    /** Shows how many lines have unsaved changes. */
     private void refreshSaveAll() {
         long count = lines.stream().filter(Line::dirty).count();
         saveAll.setText(count == 0 ? "Save all" : "Save all (" + count + ")");
         saveAll.setDisable(count == 0);
     }
 
+    /** Saves the given lines. */
     private void save(List<Line> edited) {
         try {
             List<CurrentStockStore.Row> values = new ArrayList<>();
@@ -141,6 +148,7 @@ public final class CurrentStockPage {
         }
     }
 
+    /** Popup with a product's stock changes. */
     private void history(CurrentStockStore.Row row) {
         TableView<CurrentStockStore.Movement> table = new TableView<>();
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -179,6 +187,7 @@ public final class CurrentStockPage {
         host.getChildren().add(overlay);
     }
 
+    /** One editable row of the table. */
     private final class Line {
         CurrentStockStore.Row saved;
         final GridPane view = grid();
@@ -250,6 +259,7 @@ public final class CurrentStockPage {
                     });
         }
 
+        /** A number box. */
         private TextField field() {
             TextField field = new TextField();
             field.setMaxWidth(100);
@@ -259,6 +269,7 @@ public final class CurrentStockPage {
             return field;
         }
 
+        /** Fills the row with saved values. */
         void reset(CurrentStockStore.Row row) {
             resetting = true;
             saved = row;
@@ -280,6 +291,7 @@ public final class CurrentStockPage {
             mark();
         }
 
+        /** Whether anything was changed. */
         boolean dirty() {
             return !quantity.getText()
                             .equals(saved.tracked() ? Integer.toString(saved.quantity()) : "")
@@ -288,12 +300,14 @@ public final class CurrentStockPage {
                     || !oversell.getValue().toUpperCase(Locale.ROOT).equals(saved.oversell());
         }
 
+        /** Runs when the user edits a value. */
         private void changed() {
             if (resetting) return;
             mark();
             refreshSaveAll();
         }
 
+        /** Highlights a changed row and shows Save and Cancel. */
         private void mark() {
             boolean dirty = dirty();
             view.pseudoClassStateChanged(EDITED, dirty);
@@ -301,6 +315,7 @@ public final class CurrentStockPage {
             cancel.setVisible(dirty);
         }
 
+        /** The row as typed, checked and ready to save. */
         CurrentStockStore.Row value() {
             return new CurrentStockStore.Row(
                     saved.id(),
@@ -313,6 +328,7 @@ public final class CurrentStockPage {
                     saved.tracked());
         }
 
+        /** Reads a whole number with a readable error. */
         private int number(TextField field, String label) {
             return ScreenUtil.whole(field.getText(), saved.name() + ": " + label);
         }

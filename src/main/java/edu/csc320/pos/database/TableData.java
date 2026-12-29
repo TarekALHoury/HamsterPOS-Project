@@ -9,10 +9,12 @@ import java.util.*;
 public final class TableData {
     private final Database db;
 
+    /** Works on the shared database connection. */
     public TableData(Database db) {
         this.db = db;
     }
 
+    /** The tables of one floor (empty text = every floor), with their open order if any. */
     public List<DiningTable> tables(String floor) {
         List<DiningTable> out = new ArrayList<>();
         try (PreparedStatement p =
@@ -41,6 +43,7 @@ public final class TableData {
         }
     }
 
+    /** Floor names in alphabetical order. */
     public List<String> floors() {
         List<String> out = new ArrayList<>();
         try (Statement s = db.connection().createStatement();
@@ -52,6 +55,7 @@ public final class TableData {
         }
     }
 
+    /** Adds a table, creating its floor if needed. */
     public void addTable(String floor, String name, int seats) {
         db.execute("INSERT OR IGNORE INTO floors(name) VALUES(?)", floor);
         db.execute("INSERT INTO dining_tables(floor,name,seats) VALUES(?,?,?)", floor, name, seats);

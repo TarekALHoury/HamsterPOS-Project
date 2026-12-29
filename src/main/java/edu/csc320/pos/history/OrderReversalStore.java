@@ -10,14 +10,20 @@ import java.util.*;
 public final class OrderReversalStore {
     private final Database db;
 
+    /** Works on the shared database connection. */
     public OrderReversalStore(Database db) {
         this.db = db;
     }
 
+    /** Refund or void without a reason. */
     public void reverse(int id, boolean refund, boolean restock, String method, Models.User user) {
         reverse(id, refund, restock, method, user, "");
     }
 
+    /**
+     * Refunds or voids a paid ticket exactly once: records the money paid back, optionally returns
+     * the stock and changes the status, all in one transaction.
+     */
     public void reverse(
             int id,
             boolean refund,

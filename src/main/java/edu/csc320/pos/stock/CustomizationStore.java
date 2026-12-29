@@ -5,20 +5,24 @@ import edu.csc320.pos.database.Database;
 import java.sql.*;
 import java.util.*;
 
-/** Group metadata extends existing options and assignments without replacing sales data. */
+/** Saves and loads option groups (single or multiple choice, required or not) and their options. */
 public final class CustomizationStore {
+    /** A group of options and its rules. */
     public record Group(String name, boolean single, String description, boolean required) {}
 
+    /** One option: name, extra price and description. */
     public record Option(String name, double price, String description) {}
 
     private final Database db;
     private final Connection c;
 
+    /** Works on the shared database connection. */
     public CustomizationStore(Database db) {
         this.db = db;
         c = db.connection();
     }
 
+    /** Runs an SQL change with ? values. */
     private void execute(String sql, Object... values) throws SQLException {
         try (PreparedStatement p = c.prepareStatement(sql)) {
             for (int i = 0; i < values.length; i++) p.setObject(i + 1, values[i]);
@@ -26,6 +30,7 @@ public final class CustomizationStore {
         }
     }
 
+    /** Creates the option group tables. */
     public void initialize() throws SQLException {
         execute(
                 "CREATE TABLE IF NOT EXISTS customization_groups(name TEXT PRIMARY"
@@ -40,6 +45,7 @@ public final class CustomizationStore {
                     + " BY group_name");
     }
 
+    /** All groups. */
     public List<Group> groups() {
         try {
             List<Group> result = new ArrayList<>();
@@ -60,6 +66,7 @@ public final class CustomizationStore {
         }
     }
 
+    /** One group by name, with default rules if it has none saved. */
     public Group group(String name) {
         return groups().stream()
                 .filter(g -> g.name().equals(name))
@@ -67,6 +74,7 @@ public final class CustomizationStore {
                 .orElse(new Group(name, false, "", false));
     }
 
+    /** The options of a group. */
     public List<Option> options(String name) {
         try {
             List<Option> result = new ArrayList<>();
@@ -87,6 +95,7 @@ public final class CustomizationStore {
         }
     }
 
+    /** Creates or updates a group, its options and its products in one transaction. */
     public void save(String original, Group group, List<Option> options, Set<Integer> products) {
         if (group.name().isBlank() || options.isEmpty())
             throw new IllegalArgumentException("Enter a group name and at least one option.");
@@ -140,6 +149,7 @@ public final class CustomizationStore {
         }
     }
 
+    /** Which products offer a group. */
     public Set<Integer> assigned(String group) {
         Set<Integer> ids = new HashSet<>();
         for (var p : db.productData().products(false))
@@ -147,6 +157,7 @@ public final class CustomizationStore {
         return ids;
     }
 
+    /** Removes a group from products and hides its options. */
     public void delete(String name) {
         try {
             c.setAutoCommit(false);

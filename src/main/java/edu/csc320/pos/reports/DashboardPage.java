@@ -19,17 +19,19 @@ import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
-/** Date-filtered dashboard. All amounts use stored USD base values before display conversion. */
+/** Reports > Dashboard: headline numbers, donut charts and recent tickets for the chosen dates. */
 public class DashboardPage {
     private final AppState app;
     private ReportDateFilter.Period period = ReportDateFilter.preset("Today", LocalDate.now());
     private String selection = "Today";
     private final StackPane host = new StackPane();
 
+    /** Keeps the app state. */
     public DashboardPage(AppState app) {
         this.app = app;
     }
 
+    /** A query that returns one number. */
     private double scalar(String sql) throws SQLException {
         try (Statement s = app.db().connection().createStatement();
                 ResultSet r = s.executeQuery(sql)) {
@@ -37,6 +39,7 @@ public class DashboardPage {
         }
     }
 
+    /** A query that returns name and number pairs, for charts. */
     private Map<String, Double> rows(String sql) throws SQLException {
         Map<String, Double> result = new LinkedHashMap<>();
         try (Statement s = app.db().connection().createStatement();
@@ -46,11 +49,13 @@ public class DashboardPage {
         return result;
     }
 
+    /** Returns the screen; it is rebuilt when the date changes. */
     public Parent view() {
         host.getChildren().setAll(content());
         return host;
     }
 
+    /** Runs the queries and lays out the dashboard. */
     private Parent content() {
         String day = period.start().toString();
         String paid = "status='COMPLETED' AND " + period.sql("completed_at");
@@ -293,6 +298,7 @@ public class DashboardPage {
         return scroll;
     }
 
+    /** Grey secondary text. */
     private Label muted(String text) {
         Label label = new Label(text);
         label.setWrapText(true);
@@ -300,6 +306,7 @@ public class DashboardPage {
         return label;
     }
 
+    /** A titled card. */
     private VBox panel(String title, String subtitle) {
         VBox box = ScreenUtil.card(ScreenUtil.heading(title), muted(subtitle));
         box.getStyleClass().add("dashboard-card");
@@ -307,6 +314,7 @@ public class DashboardPage {
         return box;
     }
 
+    /** A card showing one big number. */
     private VBox metric(String title, String value, String detail) {
         VBox box = panel(title, detail);
         Label amount = new Label(value);
@@ -316,6 +324,7 @@ public class DashboardPage {
         return box;
     }
 
+    /** A grid that uses fewer columns in a narrow window. */
     private GridPane responsive(ScrollPane scroll, int maximum, Node... nodes) {
         GridPane grid = new GridPane();
         grid.setHgap(16);
@@ -359,6 +368,7 @@ public class DashboardPage {
         return grid;
     }
 
+    /** A ring chart with a value in the middle and a legend. */
     private VBox donut(
             String title,
             Map<String, Double> values,

@@ -8,17 +8,24 @@ import javafx.scene.Parent;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
+/**
+ * Entry to the Stock section (opens Categories) and the Suppliers / Stock Locations popups used by
+ * Inventory.
+ */
 public class StockPage {
     private final AppState app;
 
+    /** Keeps the app state. */
     public StockPage(AppState app) {
         this.app = app;
     }
 
+    /** Stock opens on the Categories screen. */
     public Parent view() {
         return new CategoriesPage(app).view();
     }
 
+    /** The Suppliers and Stock Locations buttons. */
     public HBox managementButtons() {
         Button suppliers = new Button("Suppliers"), locations = new Button("Stock Locations");
         suppliers.setOnAction(e -> manage(false));
@@ -26,6 +33,7 @@ public class StockPage {
         return new HBox(10, suppliers, locations);
     }
 
+    /** Popup to add or rename suppliers or locations. */
     private void manage(boolean locations) {
         InventoryStore store = new InventoryStore(app.db());
         ListView<InventoryStore.Named> list = new ListView<>();
@@ -95,6 +103,7 @@ public class StockPage {
         host.getChildren().add(overlay);
     }
 
+    /** A card with a title, description and open button. */
     private VBox tile(String title, String description, Runnable action) {
         Label name = ScreenUtil.heading(title);
         Label text = new Label(description);

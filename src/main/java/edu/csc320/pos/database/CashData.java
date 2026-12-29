@@ -10,10 +10,12 @@ import java.util.*;
 public final class CashData {
     private final Database db;
 
+    /** Works on the shared database connection. */
     public CashData(Database db) {
         this.db = db;
     }
 
+    /** Money paid or received today for inventory purchases and returns. */
     public double stockPaymentsToday(String direction, boolean registerCash) {
         String sql =
                 "SELECT COALESCE(SUM("
@@ -32,18 +34,21 @@ public final class CashData {
         }
     }
 
+    /** Total of today's completed sales. */
     public double completedSalesToday() {
         return db.scalar(
                 "SELECT COALESCE(SUM(total),0) FROM orders WHERE status='COMPLETED' AND"
                         + " date(completed_at)=date('now','localtime')");
     }
 
+    /** Total refunded today. */
     public double refundsToday() {
         return db.scalar(
                 "SELECT COALESCE(SUM(amount),0) FROM refunds WHERE"
                         + " date(created_at)=date('now','localtime')");
     }
 
+    /** Old one-per-day cash closing. The Close Cash screen uses register sessions instead. */
     public boolean closeCash(User user, double opening) {
         String date = LocalDate.now().toString();
         double sales = completedSalesToday(), refunds = refundsToday();

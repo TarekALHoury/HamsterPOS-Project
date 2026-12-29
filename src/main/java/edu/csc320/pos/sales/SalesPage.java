@@ -16,7 +16,10 @@ import javafx.scene.shape.SVGPath;
 
 import java.util.*;
 
-/** Touch-friendly sales workspace: cart on the left and catalog on the right. */
+/**
+ * The main selling screen: the order (cart) on the left, the products on the right and the action
+ * buttons underneath.
+ */
 public class SalesPage {
     private final AppState app;
     private final TilePane products = new TilePane(14, 14);
@@ -30,10 +33,12 @@ public class SalesPage {
     private final BorderPane productArea = new BorderPane();
     private VBox catalogProducts;
 
+    /** Keeps the app state. */
     public SalesPage(AppState app) {
         this.app = app;
     }
 
+    /** Builds the whole screen: search, categories, product grid, cart and the bottom buttons. */
     public Parent view() {
         search.setPromptText("Search items or scan barcode...");
         search.getStyleClass().add("sales-search");
@@ -95,6 +100,7 @@ public class SalesPage {
 
     private final Button retrieve = new Button();
 
+    /** One button of the fast sale bottom bar. */
     private Button footerButton(String text, String path, Runnable action) {
         Button button = new Button(text, footerIcon(path, false));
         ScreenUtil.addSubtleHover(button);
@@ -102,6 +108,7 @@ public class SalesPage {
         return button;
     }
 
+    /** Fast sale: the Hold button. */
     private Button holdButton() {
         Button button =
                 footerButton(
@@ -112,6 +119,7 @@ public class SalesPage {
         return button;
     }
 
+    /** Fast sale: the Retrieve button with the number of held sales. */
     private Button retrieveButton() {
         retrieve.setGraphic(footerIcon("M3 6 H21 V18 H3 Z", false));
         ScreenUtil.addSubtleHover(retrieve);
@@ -121,24 +129,28 @@ public class SalesPage {
         return retrieve;
     }
 
+    /** Fast sale: returns to the tables. */
     private Button backButton() {
         Button button = footerButton("Back", "M20 12 H5 M11 6 L5 12 L11 18", this::leaveFastSale);
         button.setId("sale-back");
         return button;
     }
 
+    /** Held sales, except the one already on screen. */
     private List<OrderData.HeldSale> held() {
         return app.db().orderData().heldSales().stream()
                 .filter(h -> app.orderId() == null || h.id() != app.orderId())
                 .toList();
     }
 
+    /** Updates the count on the Retrieve button. */
     private void refreshRetrieve() {
         int count = held().size();
         retrieve.setText(count == 0 ? "Retrieve" : "Retrieve (" + count + ")");
         retrieve.setDisable(count == 0);
     }
 
+    /** Puts the current sale on hold. Returns false if that was not possible. */
     private boolean hold() {
         if (app.cart().isEmpty()) {
             ScreenUtil.error("Cart is empty", "Add at least one product first.");
@@ -156,6 +168,7 @@ public class SalesPage {
         }
     }
 
+    /** Back: asks to hold an unpaid sale before leaving. */
     private void leaveFastSale() {
         if (app.cart().isEmpty()) {
             app.showTables();
@@ -175,6 +188,7 @@ public class SalesPage {
                 });
     }
 
+    /** Replaces the product grid with the list of held sales (retrieve or delete). */
     private void showHeld() {
         VBox list = new VBox(8);
         for (var sale : held()) {
@@ -246,6 +260,7 @@ public class SalesPage {
         productArea.setCenter(panel);
     }
 
+    /** Icon for the bottom buttons. */
     private Node footerIcon(String path, boolean light) {
         SVGPath icon = new SVGPath();
         icon.setContent(path);
@@ -261,12 +276,14 @@ public class SalesPage {
         return frame;
     }
 
+    /** Top bar with the search box. */
     private HBox salesHeader() {
         search.setMaxWidth(580);
         search.setPrefWidth(480);
         return ScreenUtil.header(app, "Sales", search);
     }
 
+    /** The left panel: customer button, order lines, totals, Pay, Discount and Clear. */
     private VBox buildCart() {
         Label title = ScreenUtil.heading(app.table() == null ? "Fast Sale" : app.table().name());
         HBox orderInfo = new HBox(title);
@@ -333,6 +350,7 @@ public class SalesPage {
         return cart;
     }
 
+    /** A category filter above the products. */
     private Button categoryButton(String name, int id) {
         Button b = new Button(name);
         b.setMaxWidth(Double.MAX_VALUE);
@@ -351,6 +369,7 @@ public class SalesPage {
         return b;
     }
 
+    /** Fills the product grid for the chosen category and search text. */
     private void loadProducts() {
         products.getChildren().clear();
         for (Product p :
@@ -389,6 +408,7 @@ public class SalesPage {
         }
     }
 
+    /** The product's picture. */
     private StackPane productVisual(Product p) {
         StackPane holder = new StackPane();
         holder.getStyleClass().add("product-visual");
@@ -422,6 +442,7 @@ public class SalesPage {
         return holder;
     }
 
+    /** Default picture chosen from the category when a product has none. */
     private String imagePath(Product p) {
         String category =
                 app.db().categoryData().categories(false).stream()
@@ -441,6 +462,7 @@ public class SalesPage {
         return "/images/products/" + file + ".png";
     }
 
+    /** A product was tapped: add it, or first ask for its options. */
     private void chooseProduct(Product p) {
         List<AddOn> options = app.db().addOnData().addOnsForProduct(p.id());
         if (options.isEmpty()) {
@@ -467,6 +489,7 @@ public class SalesPage {
                                     }));
     }
 
+    /** Redraws the order lines, customer and totals. Called after every change. */
     private void refreshReceipt() {
         cartLines.getChildren().clear();
         if (selectedItem != null && !app.cart().contains(selectedItem)) selectedItem = null;
@@ -481,6 +504,7 @@ public class SalesPage {
         if (app.table() == null) refreshRetrieve();
     }
 
+    /** One order line with its quantity buttons. */
     private VBox receiptRow(CartItem item) {
         Label qty = new Label(String.valueOf(item.quantity())),
                 name = new Label(item.product().name()),
@@ -564,6 +588,7 @@ public class SalesPage {
         return row;
     }
 
+    /** Totals in the enabled currencies. */
     private void refreshCurrencyTotals() {
         summary.getChildren().clear();
         CurrencySettings c = app.currencySettings();
@@ -587,10 +612,12 @@ public class SalesPage {
         pay.setDisable(app.cart().isEmpty());
     }
 
+    /** A "label ... amount" row. */
     private HBox summaryLine(String label, String value) {
         return summaryLine(label, value, false);
     }
 
+    /** Same, optionally in bold for the total. */
     private HBox summaryLine(String label, String value, boolean strong) {
         Label left = new Label(label), right = new Label(value);
         Region gap = new Region();
@@ -600,12 +627,14 @@ public class SalesPage {
         return line;
     }
 
+    /** After editing a line: keep the discount valid, save and redraw. */
     private void changed() {
         app.setOrderDiscount(app.orderDiscount());
         app.persistCurrentTableOrder();
         refreshReceipt();
     }
 
+    /** The Clear button, with a confirmation. */
     private void clearCurrentOrder() {
         if (app.cart().isEmpty()) return;
         ScreenUtil.confirmInApp(
@@ -617,10 +646,12 @@ public class SalesPage {
                 });
     }
 
+    /** Opens the customer popup. */
     private void assignCustomer() {
         CustomerDialog.show(app, this::refreshReceipt);
     }
 
+    /** A Discount or Clear button. */
     private Button receiptAction(String text, String svg, Runnable action) {
         SVGPath icon = new SVGPath();
         icon.setContent(svg);
@@ -634,6 +665,7 @@ public class SalesPage {
         return button;
     }
 
+    /** SEND (save and turn the table red) or Floor (save and go back). */
     private void saveOrder(boolean goToFloor) {
         if (app.cart().isEmpty()) {
             if (goToFloor) app.showTables();
@@ -651,6 +683,7 @@ public class SalesPage {
             app.persistCurrentTableOrder();
             if (goToFloor) app.showTables();
             else {
+                // Remember what was sent, so the table can turn red.
                 app.db().orderData().markSent(app.orderId());
                 ScreenUtil.info("Order sent", "Order #" + app.orderId() + " was sent.");
             }
@@ -659,6 +692,7 @@ public class SalesPage {
         }
     }
 
+    /** Formats a price. */
     private String money(double n) {
         return app.primaryMoney(n);
     }

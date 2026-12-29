@@ -11,14 +11,17 @@ import java.util.*;
 public final class RegisterStore {
     private final Database db;
 
+    /** The database connection. */
     private Connection c() {
         return db.connection();
     }
 
+    /** Works on the shared database connection. */
     public RegisterStore(Database db) {
         this.db = db;
     }
 
+    /** One register from opening to closing. */
     public record Session(
             int number,
             String openedAt,
@@ -35,10 +38,13 @@ public final class RegisterStore {
             double stockOut,
             int voids) {}
 
+    /** A name and an amount. */
     public record AmountRow(String name, double amount) {}
 
+    /** A product's quantity and amount. */
     public record ProductRow(int id, String name, int quantity, double amount) {}
 
+    /** The totals of a register. */
     public record Summary(
             int transactionsIn,
             int transactionsOut,
@@ -53,6 +59,7 @@ public final class RegisterStore {
             double stockIn,
             double stockOut) {}
 
+    /** Creates the register tables and makes sure one register is open. */
     public void initialize() throws SQLException {
         try (Statement s = c().createStatement()) {
             s.executeUpdate(
@@ -98,6 +105,7 @@ public final class RegisterStore {
         }
     }
 
+    /** Opening cash from the settings. */
     private double opening() {
         double amount = Double.parseDouble(db.settings().setting("opening_cash"));
         if (!Double.isFinite(amount) || amount < 0)
@@ -105,6 +113,7 @@ public final class RegisterStore {
         return amount;
     }
 
+    /** Adds a column to an older database if missing. */
     private void column(String table, String name, String definition) throws SQLException {
         try (Statement s = c().createStatement();
                 ResultSet r = s.executeQuery("PRAGMA table_info(" + table + ")")) {
@@ -115,6 +124,7 @@ public final class RegisterStore {
         }
     }
 
+    /** Number of the open register. */
     public int activeId() throws SQLException {
         try (Statement s = c().createStatement();
                 ResultSet r =
@@ -125,6 +135,7 @@ public final class RegisterStore {
         throw new SQLException("No open register.");
     }
 
+    /** One register by number. */
     public Session session(int number) {
         try (PreparedStatement p =
                 c().prepareStatement("SELECT * FROM register_sessions WHERE number=?")) {
@@ -153,6 +164,7 @@ public final class RegisterStore {
         }
     }
 
+    /** The open register. */
     public Session active() {
         try {
             return session(activeId());
@@ -161,6 +173,7 @@ public final class RegisterStore {
         }
     }
 
+    /** Numbers of the closed registers. */
     public List<Integer> closedRegisters() {
         List<Integer> numbers = new ArrayList<>();
         try (Statement s = c().createStatement();
@@ -175,6 +188,7 @@ public final class RegisterStore {
         return numbers;
     }
 
+    /** Records that an item was reduced or removed from an order, and by whom. */
     public void lineVoid(Models.User user, Models.Product product, String action) {
         try (PreparedStatement p =
                 c().prepareStatement(
@@ -192,6 +206,7 @@ public final class RegisterStore {
         }
     }
 
+    /** Totals of a register: calculated live while open, read back once closed. */
     public Summary summary(int register) {
         try {
             Session session = session(register);
@@ -318,6 +333,7 @@ public final class RegisterStore {
         }
     }
 
+    /** The totals saved when a register was closed. */
     private Summary closedSummary(Session s) {
         try (PreparedStatement p =
                 c().prepareStatement(
@@ -345,6 +361,7 @@ public final class RegisterStore {
         }
     }
 
+    /** A query that returns one number for a register. */
     private double scalar(String sql, int id) throws SQLException {
         try (PreparedStatement p = c().prepareStatement(sql)) {
             p.setInt(1, id);
@@ -354,6 +371,7 @@ public final class RegisterStore {
         }
     }
 
+    /** Saves the totals, closes the register and opens the next one in one transaction. */
     public boolean close(Models.User user) {
         try {
             c().setAutoCommit(false);
@@ -406,10 +424,12 @@ public final class RegisterStore {
         }
     }
 
+    /** Sales per category. */
     public List<AmountRow> categories(int register) {
         return categorySimple(register);
     }
 
+    /** The query behind the category totals. */
     private List<AmountRow> categorySimple(int register) {
         List<AmountRow> rows = new ArrayList<>();
         try (PreparedStatement p =
@@ -433,6 +453,7 @@ public final class RegisterStore {
         return rows;
     }
 
+    /** Sales per product. */
     public List<ProductRow> products(int register) {
         List<ProductRow> rows = new ArrayList<>();
         try (PreparedStatement p =

@@ -8,6 +8,7 @@ import java.util.*;
 
 /** Sales and profit per product for completed orders, in USD. */
 public final class SalesProfitStore {
+    /** Profit figures of one product. */
     public record Row(
             String barcode,
             String name,
@@ -15,18 +16,22 @@ public final class SalesProfitStore {
             double expectedSales,
             double actualSales,
             double cogs) {
+        /** Full price minus what was charged. */
         public double discounts() {
             return expectedSales - actualSales;
         }
 
+        /** Profit if nothing had been discounted. */
         public double expectedProfit() {
             return expectedSales - cogs;
         }
 
+        /** Real profit. */
         public double actualProfit() {
             return actualSales - cogs;
         }
 
+        /** Profit as a percentage of sales. */
         public double margin() {
             return actualSales > 0 ? actualProfit() / actualSales * 100 : 0;
         }
@@ -34,10 +39,12 @@ public final class SalesProfitStore {
 
     private final Database db;
 
+    /** Works on the shared database connection. */
     public SalesProfitStore(Database db) {
         this.db = db;
     }
 
+    /** Sales and cost per product for completed orders in the date range. */
     public List<Row> rows(ReportDateFilter.Period period) {
         // An order-level discount is shared between its lines in proportion to their value.
         String lines = "(SELECT COALESCE(SUM(discount),0) FROM order_items WHERE order_id=o.id)";

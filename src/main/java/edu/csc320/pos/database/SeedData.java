@@ -9,10 +9,15 @@ import java.util.*;
 public final class SeedData {
     private final Database db;
 
+    /** Keeps the database that the starting data is written into. */
     public SeedData(Database db) {
         this.db = db;
     }
 
+    /**
+     * Fills an empty database (demo Admin with PIN 1234, categories, menu, add-ons, 20 tables,
+     * default settings). Each part is added only once, so your own changes are never overwritten.
+     */
     public void seedData() throws Exception {
         if (count("users") == 0) db.userData().createUser("Demo Cashier", "Admin", "1234");
         if (count("categories") == 0) {
@@ -112,6 +117,7 @@ public final class SeedData {
                         + " Burger'");
     }
 
+    /** Number of rows in a table, used to tell whether it is still empty. */
     private int count(String table) throws SQLException {
         try (Statement s = db.connection().createStatement();
                 ResultSet r = s.executeQuery("SELECT COUNT(*) FROM " + table)) {
@@ -119,6 +125,7 @@ public final class SeedData {
         }
     }
 
+    /** Saves a setting only if it does not exist yet. */
     private void setDefault(String key, String value) throws SQLException {
         try (PreparedStatement p =
                 db.connection()

@@ -13,10 +13,15 @@ import javax.crypto.spec.PBEKeySpec;
 public final class UserData {
     private final Database db;
 
+    /** Works on the shared database connection. */
     public UserData(Database db) {
         this.db = db;
     }
 
+    /**
+     * Sign in: returns the active user whose PIN matches, or null. PINs are never stored as plain
+     * text.
+     */
     public User authenticate(String pin) {
         try (PreparedStatement p =
                 db.connection()
@@ -38,6 +43,7 @@ public final class UserData {
     public static final List<String> CASHIER_AREAS =
             List.of("Order History", "Close Cash", "Stock", "Reports");
 
+    /** The screens a Cashier is allowed to open. */
     public Set<String> cashierAccess() {
         String saved =
                 db.scalar("SELECT COUNT(*) FROM settings WHERE key='cashier_access'") == 0
@@ -46,17 +52,19 @@ public final class UserData {
         return new HashSet<>(Arrays.asList(saved.split(",")));
     }
 
+    /** Saves the ticks from Maintenance > Roles. */
     public void saveCashierAccess(List<String> areas) {
         db.settings().saveSetting("cashier_access", String.join(",", areas));
     }
 
+    /** Permission check used by the side menu. Admins can open everything. */
     public boolean canOpen(User user, String area) {
         return user != null
                 && ("Admin".equals(user.role())
                         || CASHIER_AREAS.contains(area) && cashierAccess().contains(area));
     }
 
-    /** PINs identify the user at sign in, so two active users cannot share one. */
+    /** A PIN must be 4 to 8 digits and not already used by someone else. */
     private void checkPin(String pin, int ownerId) {
         if (!pin.matches("\\d{4,8}"))
             throw new IllegalArgumentException("PIN must contain 4 to 8 digits.");
@@ -65,6 +73,7 @@ public final class UserData {
             throw new IllegalArgumentException("Choose a different PIN.");
     }
 
+    /** Changes name, role and, if typed, the PIN. There is always at least one Admin left. */
     public void updateUser(int id, String name, String role, String pin) {
         if (name == null || name.isBlank())
             throw new IllegalArgumentException("User name is required.");
@@ -91,6 +100,7 @@ public final class UserData {
             }
     }
 
+    /** Adds a user with a salted, hashed PIN. */
     public void createUser(String name, String role, String pin) {
         checkPin(pin, 0);
         try {
@@ -111,6 +121,7 @@ public final class UserData {
         }
     }
 
+    /** Scrambles a PIN with its salt (PBKDF2) so it cannot be read back from the database. */
     private String hash(String pin, byte[] salt) throws Exception {
         PBEKeySpec spec = new PBEKeySpec(pin.toCharArray(), salt, 65_536, 256);
         return Base64.getEncoder()

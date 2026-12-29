@@ -13,10 +13,12 @@ import javafx.scene.shape.SVGPath;
 
 import java.util.List;
 
-/** Reusable horizontal section navigation. Destinations keep the primary scene. */
+/** The tab bar shown at the top of the Stock screens. */
 public final class SectionNavigation {
+    /** One tab: name, icon and what it opens. */
     public record Section(String name, String icon, Runnable open) {}
 
+    /** Puts the tab bar above a screen. */
     public static Parent wrap(AppState app, String title, Node content, List<Section> sections) {
         HBox bar = new HBox(8);
         bar.getStyleClass().add("section-navigation");
@@ -37,6 +39,7 @@ public final class SectionNavigation {
         return ScreenUtil.shell(app, title, body);
     }
 
+    /** The Categories, Products, Inventory and Add-ons tabs. */
     public static Parent stock(AppState app, String title, Node content) {
         return wrap(
                 app,

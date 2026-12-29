@@ -22,16 +22,22 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.SVGPath;
 import javafx.util.Duration;
 
+/**
+ * The screen after sign in: floor buttons, the tables of the chosen floor and the Fast Sales
+ * button. Tapping a table opens its order.
+ */
 public class TablesPage {
     private final AppState app;
     private final Pane plan = new Pane();
     private final HBox floorButtons = new HBox(10);
     private String selectedFloor;
 
+    /** Keeps the app state. */
     public TablesPage(AppState app) {
         this.app = app;
     }
 
+    /** Builds the screen. */
     public Parent view() {
         buildFloorButtons();
         Button floors = nav("FLOORS", true);
@@ -62,6 +68,7 @@ public class TablesPage {
         return ScreenUtil.shell(app, "Tables", body);
     }
 
+    /** One button per floor; the first is selected. */
     private void buildFloorButtons() {
         ToggleGroup group = new ToggleGroup();
         for (String floor : app.db().tableData().floors()) {
@@ -82,6 +89,7 @@ public class TablesPage {
         }
     }
 
+    /** One of the two large buttons at the top (Floors, Fast Sales). */
     private Button nav(String text, boolean selected) {
         Button button = new Button(text);
         button.getStyleClass().add(selected ? "top-nav-selected" : "top-nav-button");
@@ -91,6 +99,7 @@ public class TablesPage {
         return button;
     }
 
+    /** Draws an outline icon from an SVG path. */
     private static Node icon(String path, Color color) {
         SVGPath shape = new SVGPath();
         shape.setContent(path);
@@ -105,7 +114,7 @@ public class TablesPage {
         return frame;
     }
 
-    /** Tables sit where Maintenance placed them. */
+    /** Places the floor's tables where they were arranged in Maintenance. */
     private void loadTables() {
         plan.getChildren().clear();
         if (selectedFloor == null) return;
@@ -130,7 +139,10 @@ public class TablesPage {
         plan.setMaxSize(right + FloorLayout.PADDING, bottom + FloorLayout.PADDING);
     }
 
-    /** The table card used here and in the floor plan editor. */
+    /**
+     * Builds one table card: white when free, green when it has unsent items, red once sent. Also
+     * used by the floor plan editor.
+     */
     public static VBox card(DiningTable table, boolean sent) {
         Label name = new Label(table.name());
         name.getStyleClass().add("table-name");
@@ -157,7 +169,7 @@ public class TablesPage {
         return card;
     }
 
-    /** Installs one reusable animation set per card; no animation is allocated while hovering. */
+    /** Grows the card under the mouse, presses it on click, then opens the table. */
     public void addTableHoverAnimation(Node card) {
         boolean occupied = card.getStyleClass().contains("table-card-occupied");
         Color normalShadow = Color.rgb(20, 15, 24, .28);

@@ -9,10 +9,15 @@ import java.util.*;
 public final class OrderData {
     private final Database db;
 
+    /** Works on the shared database connection. */
     public OrderData(Database db) {
         this.db = db;
     }
 
+    /**
+     * Saves an unpaid order and returns its id. With a table it marks the table occupied; without
+     * one it is a held fast sale.
+     */
     public int saveOpenOrder(
             User user,
             DiningTable table,
@@ -48,6 +53,7 @@ public final class OrderData {
         }
     }
 
+    /** Creates the empty order row. */
     public int insertOrder(User user, DiningTable table) throws SQLException {
         try (PreparedStatement p =
                 db.connection()
@@ -66,6 +72,7 @@ public final class OrderData {
         }
     }
 
+    /** Writes the cart items, including each product's cost at this moment for profit reports. */
     public void insertLines(int id, List<CartItem> cart) throws SQLException {
         try (PreparedStatement p =
                 db.connection()
@@ -89,6 +96,7 @@ public final class OrderData {
         }
     }
 
+    /** Stores the subtotal, discount and total on the order. */
     private void updateOrderTotals(
             int id, double subtotal, double orderDiscount, Integer customerId) {
         double itemDiscounts =
@@ -103,6 +111,7 @@ public final class OrderData {
                 id);
     }
 
+    /** Reads an open order back into cart items. */
     public List<CartItem> loadCart(int orderId) {
         return cartLines(
                 "SELECT oi.*,p.category_id,p.price,p.stock,p.low_stock_at,p.active,p.track_stock"
@@ -110,6 +119,7 @@ public final class OrderData {
                 orderId);
     }
 
+    /** Turns the rows of an order-lines query into cart items. */
     public List<CartItem> cartLines(String sql, int id) {
         List<CartItem> out = new ArrayList<>();
         try (PreparedStatement p = db.connection().prepareStatement(sql)) {
@@ -146,9 +156,10 @@ public final class OrderData {
         }
     }
 
-    /** A fast sale that was put on hold: an open order without a table. */
+    /** One row of the "Held sales" list. */
     public record HeldSale(int id, String heldAt, int items, double total, String customer) {}
 
+    /** Fast sales on hold (open orders without a table). */
     public List<HeldSale> heldSales() {
         List<HeldSale> out = new ArrayList<>();
         try (Statement s = db.connection().createStatement();
@@ -183,7 +194,7 @@ public final class OrderData {
         db.execute("UPDATE orders SET sent_items=? WHERE id=?", sent.toString(), orderId);
     }
 
-    /** Open tables with nothing added since their last SEND. */
+    /** Tables whose order has nothing new since SEND. These are shown in red. */
     public Set<Integer> sentTableIds() {
         Set<Integer> tables = new HashSet<>();
         try (Statement s = db.connection().createStatement();
@@ -207,6 +218,7 @@ public final class OrderData {
         }
     }
 
+    /** Quantity per product and options in an order, used to compare with what was sent. */
     private Map<String, Integer> lineQuantities(int orderId) {
         Map<String, Integer> lines = new HashMap<>();
         try (PreparedStatement p =
@@ -228,6 +240,7 @@ public final class OrderData {
         }
     }
 
+    /** The order discount and customer of an open order. */
     public OrderState loadOrderState(int orderId) {
         try (PreparedStatement p =
                 db.connection()
@@ -248,6 +261,7 @@ public final class OrderData {
         }
     }
 
+    /** Deletes an unpaid order and frees its table. */
     public void cancelOpenOrder(int orderId, int tableId) {
         try {
             db.connection().setAutoCommit(false);
@@ -264,10 +278,12 @@ public final class OrderData {
         }
     }
 
+    /** Sum of the lines before discounts. */
     public double subtotal(List<CartItem> c) {
         return c.stream().mapToDouble(CartItem::subtotal).sum();
     }
 
+    /** Sum of the per-item discounts. */
     public double itemDiscounts(List<CartItem> c) {
         return c.stream().mapToDouble(CartItem::discount).sum();
     }

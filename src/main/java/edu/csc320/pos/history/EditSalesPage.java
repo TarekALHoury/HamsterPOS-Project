@@ -28,7 +28,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
 
-/** Order history shares one filtered list between cards and the optional table view. */
+/**
+ * Order History: past tickets as cards or a table, with search and date filters. Opens receipts,
+ * reprints, edits, refunds and voids. Close Cash reuses its table and receipts.
+ */
 public class EditSalesPage {
     private static final DateTimeFormatter DATE =
             DateTimeFormatter.ofPattern("MMM dd, yyyy · HH:mm", Locale.ENGLISH);
@@ -51,10 +54,12 @@ public class EditSalesPage {
     private StackPane externalReceiptHost;
     private Runnable externalRefresh;
 
+    /** Keeps the app state. */
     public EditSalesPage(AppState app) {
         this.app = app;
     }
 
+    /** Builds the screen with its filters. */
     public Parent view() {
         search.setId("history-search");
         search.setPromptText("Search order number, customer or table…");
@@ -145,6 +150,7 @@ public class EditSalesPage {
         return ScreenUtil.shell(app, "Order History", body);
     }
 
+    /** A button for switching between cards and table. */
     private ToggleButton toggle(String title, String path) {
         ToggleButton button = new ToggleButton("", icon(path));
         button.getStyleClass().add("history-view-toggle");
@@ -153,6 +159,7 @@ public class EditSalesPage {
         return button;
     }
 
+    /** Draws an outline icon. */
     private Node icon(String path) {
         SVGPath svg = new SVGPath();
         svg.setContent(path);
@@ -165,6 +172,7 @@ public class EditSalesPage {
         return frame;
     }
 
+    /** Reads all tickets, newest first. */
     private void load() {
         try {
             orders.clear();
@@ -181,6 +189,7 @@ public class EditSalesPage {
         }
     }
 
+    /** Applies the search text and date range. */
     private void filter() {
         if (gridScroll == null) return;
         LocalDate today = LocalDate.now(), start = null, end = null;
@@ -238,6 +247,7 @@ public class EditSalesPage {
         showResults();
     }
 
+    /** Shows the filtered tickets as cards or as a table. */
     private void showResults() {
         if (tableMode) results.getChildren().setAll(table);
         else if (cards.getChildren().isEmpty()) {
@@ -251,10 +261,12 @@ public class EditSalesPage {
         } else results.getChildren().setAll(gridScroll);
     }
 
+    /** "Floor · Table" text for a ticket. */
     private String location(SaleSummary sale) {
         return sale.floor().isBlank() ? sale.tableName() : sale.floor() + " · " + sale.tableName();
     }
 
+    /** Readable status: Paid, Refunded or Voided. */
     private String status(SaleSummary sale) {
         return switch (sale.status()) {
             case "COMPLETED" -> "Paid";
@@ -264,6 +276,7 @@ public class EditSalesPage {
         };
     }
 
+    /** The coloured status label. */
     private Label badge(SaleSummary sale) {
         Label badge = new Label(status(sale));
         badge.getStyleClass()
@@ -273,6 +286,7 @@ public class EditSalesPage {
         return badge;
     }
 
+    /** One ticket card. */
     private VBox orderCard(SaleSummary sale) {
         Label number = new Label("Order #" + sale.id());
         number.getStyleClass().add("history-order-number");
@@ -323,6 +337,7 @@ public class EditSalesPage {
         return card;
     }
 
+    /** A label that wraps long text. */
     private Label wrapped(String text) {
         Label label = new Label(text);
         label.setWrapText(true);
@@ -330,12 +345,14 @@ public class EditSalesPage {
         return label;
     }
 
+    /** Empty space that pushes items apart. */
     private Region spacer() {
         Region space = new Region();
         HBox.setHgrow(space, Priority.ALWAYS);
         return space;
     }
 
+    /** Sets up the table columns. */
     private void buildTable() {
         table.setId("history-table");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -397,6 +414,7 @@ public class EditSalesPage {
         table.getColumns().add(preview);
     }
 
+    /** Adds one text column. */
     private void column(String title, Function<SaleSummary, String> value, double width) {
         TableColumn<SaleSummary, String> c = new TableColumn<>(title);
         c.setCellValueFactory(v -> new SimpleStringProperty(value.apply(v.getValue())));
@@ -405,6 +423,7 @@ public class EditSalesPage {
         table.getColumns().add(c);
     }
 
+    /** Shows the receipt panel with its actions. */
     private void openReceipt(SaleSummary sale, boolean preview) {
         StackPane host =
                 externalReceiptHost != null
@@ -610,6 +629,7 @@ public class EditSalesPage {
         }
     }
 
+    /** Opens the receipt of an order by id. */
     public void showReceipt(int orderId) {
         orders.stream()
                 .filter(s -> s.id() == orderId)
@@ -617,16 +637,18 @@ public class EditSalesPage {
                 .ifPresent(s -> openReceipt(s, false));
     }
 
+    /** Opens a receipt on top of another screen. */
     public void showReceiptOn(SaleSummary sale, StackPane host) {
         externalReceiptHost = host;
         openReceipt(sale, false);
     }
 
-    /** Shared Order History table for register and cashier ticket lists. */
+    /** The ticket table used on the User Wise Details screen. */
     public TableView<SaleSummary> registerTable(StackPane host) {
         return registerTable(host, null);
     }
 
+    /** Same, with something to refresh after a change. */
     public TableView<SaleSummary> registerTable(StackPane host, Runnable refresh) {
         externalReceiptHost = host;
         externalRefresh = refresh;
@@ -635,6 +657,7 @@ public class EditSalesPage {
         return table;
     }
 
+    /** A ticket card for the register screens. */
     public VBox registerCard(SaleSummary sale, StackPane host) {
         VBox card = orderCard(sale);
         card.prefWidthProperty().unbind();
@@ -653,12 +676,14 @@ public class EditSalesPage {
         return card;
     }
 
+    /** Grey secondary text. */
     private Label muted(String text) {
         Label label = wrapped(text);
         label.getStyleClass().add("history-muted");
         return label;
     }
 
+    /** A "title ... amount" row. */
     private HBox amountRow(Label title, String value) {
         Label amount = new Label(value);
         amount.setMinWidth(Region.USE_PREF_SIZE);
@@ -669,6 +694,7 @@ public class EditSalesPage {
         return row;
     }
 
+    /** Refund or void: asks for payout method, restock and reason, then confirms. */
     private void confirmAction(
             SaleSummary sale,
             boolean refund,
@@ -750,6 +776,7 @@ public class EditSalesPage {
                 });
     }
 
+    /** Sends the receipt to a printer. */
     private void reprint(VBox receipt, StackPane host, Button button) {
         button.setDisable(true);
         try {
@@ -788,6 +815,7 @@ public class EditSalesPage {
         }
     }
 
+    /** Editor for correcting the items of a paid ticket. */
     private void openTicketEditor(SaleSummary sale, StackPane host) {
         try {
             List<CartItem> original = app.db().historyData().ticketCart(sale.id());
@@ -897,6 +925,7 @@ public class EditSalesPage {
         }
     }
 
+    /** One editable line in the ticket editor: product, quantity, options and discount. */
     private final class TicketLineEditor {
         final VBox view = new VBox(8);
         final ComboBox<Product> product = new ComboBox<>();
@@ -948,6 +977,7 @@ public class EditSalesPage {
             view.getChildren().addAll(labels, fields, options);
         }
 
+        /** Option tick boxes for the chosen product. */
         void buildOptions(Product chosen, Set<String> selected) {
             choices.clear();
             options.getChildren().clear();
@@ -981,6 +1011,7 @@ public class EditSalesPage {
                     }
         }
 
+        /** Turns the line back into a cart item, checking the input. */
         CartItem item() {
             Product chosen = product.getValue();
             if (chosen == null)

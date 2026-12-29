@@ -16,12 +16,15 @@ public final class InventoryStore {
             RETURN = "Return Supplier",
             TRANSFER = "Transfer";
 
+    /** A supplier or location (id and name). */
     public record Named(int id, String name) {
+        /** Shows the name. */
         public String toString() {
             return name;
         }
     }
 
+    /** A stock document being prepared: purchase, return or transfer. */
     public static final class Ticket {
         public int id, location = 1;
         public Integer supplier, destination;
@@ -31,22 +34,27 @@ public final class InventoryStore {
         public double discount;
         public boolean affectsRegister;
 
+        /** Value before discounts. */
         public double subtotal() {
             return lines.stream().mapToDouble(CartItem::subtotal).sum();
         }
 
+        /** Sum of line discounts. */
         public double itemDiscounts() {
             return lines.stream().mapToDouble(CartItem::discount).sum();
         }
 
+        /** Value to pay. */
         public double total() {
             return Math.max(0, subtotal() - itemDiscounts() - discount);
         }
 
+        /** Number of units. */
         public int quantity() {
             return lines.stream().mapToInt(CartItem::quantity).sum();
         }
 
+        /** Short description for lists. */
         public String toString() {
             return "#" + id + " · " + date + " · " + reason + " · " + document;
         }
@@ -55,11 +63,13 @@ public final class InventoryStore {
     private final Database db;
     private final Connection c;
 
+    /** Works on the shared database connection. */
     public InventoryStore(Database db) {
         this.db = db;
         c = db.connection();
     }
 
+    /** Runs an SQL change with ? values. */
     private void sql(String text, Object... args) throws SQLException {
         try (PreparedStatement p = c.prepareStatement(text)) {
             for (int i = 0; i < args.length; i++) p.setObject(i + 1, args[i]);
@@ -67,6 +77,7 @@ public final class InventoryStore {
         }
     }
 
+    /** Creates the inventory tables, locations and suppliers. */
     public void initialize() throws SQLException {
         sql(
                 "CREATE TABLE IF NOT EXISTS stock_locations(id INTEGER PRIMARY KEY,name TEXT NOT"
@@ -112,10 +123,7 @@ public final class InventoryStore {
         reconcile();
     }
 
-    /**
-     * Existing sales and product editing use aggregate stock. Allocate their deltas here, consuming
-     * Main Stock first, then other locations, without changing the aggregate.
-     */
+    /** Makes the per-location quantities add up to each product's total stock. */
     private void reconcile() throws SQLException {
         for (Product p : db.productData().products(false)) {
             Map<Integer, Integer> quantities = new LinkedHashMap<>();
@@ -147,6 +155,7 @@ public final class InventoryStore {
         }
     }
 
+    /** All locations (true) or suppliers (false). */
     public List<Named> names(boolean locations) {
         List<Named> out = new ArrayList<>();
         try (Statement s = c.createStatement();
@@ -162,6 +171,7 @@ public final class InventoryStore {
         }
     }
 
+    /** Adds or renames a location or supplier. */
     public void saveName(boolean locations, Integer id, String name) {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("Name is required.");
         try {
@@ -173,6 +183,7 @@ public final class InventoryStore {
         }
     }
 
+    /** Stock of each product at one location. */
     public Map<Integer, Integer> quantities(int location) {
         try {
             reconcile();
@@ -191,6 +202,7 @@ public final class InventoryStore {
         }
     }
 
+    /** Adds or removes stock at a location. */
     private void change(int product, int location, int delta) throws SQLException {
         sql(
                 "INSERT INTO location_stock(product_id,location_id,quantity) VALUES(?,?,?) ON"
@@ -201,6 +213,7 @@ public final class InventoryStore {
                 delta);
     }
 
+    /** Checks a ticket before it is saved. */
     public void validate(Ticket t) {
         if (t.lines.isEmpty())
             throw new IllegalArgumentException("Add products to the ticket first.");
@@ -230,14 +243,17 @@ public final class InventoryStore {
                 throw new IllegalArgumentException("Invalid product quantity or price.");
     }
 
+    /** Saves a ticket to finish later; stock does not change. */
     public void hold(Ticket t, User user) {
         save(t, user, List.of(), false);
     }
 
+    /** Completes a ticket: moves the stock and records the payment. */
     public void settle(Ticket t, User user, List<CheckoutData.SalePayment> payments) {
         save(t, user, payments, true);
     }
 
+    /** Shared by hold and settle, all in one transaction. */
     private void save(
             Ticket t, User user, List<CheckoutData.SalePayment> payments, boolean complete) {
         validate(t);
@@ -380,6 +396,7 @@ public final class InventoryStore {
         }
     }
 
+    /** Checks the payments cover the ticket total. */
     private void validatePayments(double total, List<CheckoutData.SalePayment> payments) {
         BigDecimal paid = BigDecimal.ZERO, cash = BigDecimal.ZERO;
         for (var p : payments) {
@@ -408,6 +425,7 @@ public final class InventoryStore {
                     "Payments must cover the total; only cash can produce change.");
     }
 
+    /** Deletes a held ticket (completed ones are kept). */
     public void delete(int id) {
         try {
             sql(
@@ -420,6 +438,7 @@ public final class InventoryStore {
         }
     }
 
+    /** Held or completed tickets. */
     public List<Ticket> tickets(boolean completed) {
         List<Ticket> out = new ArrayList<>();
         try (PreparedStatement p =
@@ -450,6 +469,7 @@ public final class InventoryStore {
         }
     }
 
+    /** Reads the product lines of a ticket. */
     private void loadLines(Ticket t) throws SQLException {
         Map<Integer, Product> products = new HashMap<>();
         db.productData().products(false).forEach(p -> products.put(p.id(), p));

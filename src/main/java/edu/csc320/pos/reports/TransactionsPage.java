@@ -14,6 +14,7 @@ import javafx.scene.layout.*;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
+/** Reports > Transactions: every ticket with filters, totals and expandable lines. */
 public final class TransactionsPage {
     private final AppState app;
     private final TransactionsStore store;
@@ -24,11 +25,13 @@ public final class TransactionsPage {
     private Runnable pinHeader = () -> {};
     private ReportDateFilter.Period period = ReportDateFilter.preset("Today", LocalDate.now());
 
+    /** Keeps the app state and report data. */
     public TransactionsPage(AppState app) {
         this.app = app;
         store = new TransactionsStore(app.db().connection());
     }
 
+    /** Builds the filters and the list with fixed column titles. */
     public Parent view() {
         search.setPromptText("Name, phone or ticket #");
         search.setPrefWidth(250);
@@ -82,10 +85,12 @@ public final class TransactionsPage {
         return scroll;
     }
 
+    /** The chosen id, or null for "All". */
     private Integer selectedPerson(ComboBox<Choice> box) {
         return box.getValue() == null || box.getValue().id() == -1 ? null : box.getValue().id();
     }
 
+    /** Reloads with the current filters. */
     private void refresh() {
         dates.setText(period.label());
         try {
@@ -129,6 +134,7 @@ public final class TransactionsPage {
         }
     }
 
+    /** One summary box. */
     private VBox card(String title, String value, String detail) {
         Label amount = new Label(value);
         amount.getStyleClass().add("report-number");
@@ -144,6 +150,7 @@ public final class TransactionsPage {
         220, 165, 120, 115, 185, 150, 120, 70, 130, 100, 130, 130
     };
 
+    /** One row of the list, or the title row. */
     private HBox cells(String[] values, boolean header) {
         HBox line = new HBox();
         line.setAlignment(Pos.CENTER_LEFT);
@@ -164,6 +171,7 @@ public final class TransactionsPage {
         return line;
     }
 
+    /** Draws the title row and ticket rows. */
     private void renderRows(java.util.List<Row> rows) {
         table.getChildren()
                 .setAll(
@@ -278,12 +286,14 @@ public final class TransactionsPage {
         }
     }
 
+    /** Makes a stored value readable. */
     private static String display(String value) {
         return value.equals("MIXED")
                 ? "Cash + Card"
                 : value.substring(0, 1) + value.substring(1).toLowerCase(java.util.Locale.ROOT);
     }
 
+    /** Grey secondary text. */
     private Label muted(String text) {
         Label label = new Label(text);
         label.setWrapText(true);
@@ -291,6 +301,7 @@ public final class TransactionsPage {
         return label;
     }
 
+    /** Formats a price. */
     private String money(double amount) {
         return app.primaryMoney(amount);
     }

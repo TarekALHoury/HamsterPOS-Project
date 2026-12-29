@@ -19,7 +19,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Cash/card checkout overlay. All amounts passed to the database use USD base units. */
+/**
+ * The payment window: amounts in USD or LBP, cash or card, split payments, change and the receipt.
+ * Also used to pay inventory purchases.
+ */
 public class CheckoutPage {
     private final AppState app;
     private final CurrencySettings currency;
@@ -40,6 +43,7 @@ public class CheckoutPage {
     private String paymentContext = "Sale Payment";
     private java.util.function.Consumer<Boolean> registerSelection;
 
+    /** Marks this payment as for stock (money in or out) rather than a sale. */
     public CheckoutPage stockContext(
             boolean outgoing, java.util.function.Consumer<Boolean> selection) {
         paymentContext = "Stock Payment " + (outgoing ? "OUT" : "IN");
@@ -50,11 +54,13 @@ public class CheckoutPage {
     private java.util.function.BiConsumer<List<CheckoutData.SalePayment>, Boolean>
             inventoryCompleted;
 
+    /** Payment for the current order. */
     public CheckoutPage(AppState app) {
         this.app = app;
         currency = app.currencySettings();
     }
 
+    /** Payment for an inventory ticket with its own total and follow-up action. */
     public CheckoutPage(
             AppState app,
             double total,
@@ -64,10 +70,12 @@ public class CheckoutPage {
         inventoryCompleted = completed;
     }
 
+    /** Amount to pay, in USD. */
     private double total() {
         return inventoryTotal == null ? app.total() : inventoryTotal;
     }
 
+    /** Opens the window on top of the current screen. */
     public void show(StackPane host) {
         if ((inventoryTotal == null && app.cart().isEmpty())
                 || host.lookup("#payment-overlay") != null) return;
@@ -313,32 +321,38 @@ public class CheckoutPage {
         received.requestFocus();
     }
 
+    /** LBP per US dollar. */
     private BigDecimal rate() {
         return BigDecimal.valueOf(currency.usdToLbp());
     }
 
+    /** Total rounded to cents. */
     private BigDecimal due() {
         return BigDecimal.valueOf(total()).setScale(2, RoundingMode.HALF_UP);
     }
 
+    /** Sum of the payments added so far, in USD. */
     private BigDecimal paid() {
         return payments.stream()
                 .map(CheckoutData.SalePayment::baseAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    /** The number typed in the amount box. */
     private BigDecimal entered() {
         String text = received.getText().replace(",", "");
         if (text.isBlank() || text.equals(".")) return BigDecimal.ZERO;
         return new BigDecimal(text);
     }
 
+    /** Converts the typed amount to USD. */
     private BigDecimal base(BigDecimal amount) {
         return inputLbp
                 ? amount.divide(rate(), 12, RoundingMode.HALF_UP)
                 : amount.setScale(2, RoundingMode.HALF_UP);
     }
 
+    /** Fills the box with what is still owed. */
     private void setDefaultAmount() {
         BigDecimal left = due().subtract(paid()).max(BigDecimal.ZERO);
         BigDecimal value =
@@ -346,6 +360,7 @@ public class CheckoutPage {
         received.setText(value.toPlainString());
     }
 
+    /** Banknote shortcut buttons for the chosen currency. */
     private void buildQuickButtons() {
         quick.getChildren().clear();
         int[] values =
@@ -369,6 +384,7 @@ public class CheckoutPage {
         }
     }
 
+    /** Adds one payment line. Card cannot exceed the balance. */
     private void addPayment() {
         BigDecimal amount = base(entered());
         if (amount.signum() <= 0) return;
@@ -388,6 +404,7 @@ public class CheckoutPage {
         refresh();
     }
 
+    /** Lists the payments with remove buttons. */
     private void renderPayments() {
         paymentLines.getChildren().clear();
         for (CheckoutData.SalePayment payment : new ArrayList<>(payments)) {
@@ -417,6 +434,7 @@ public class CheckoutPage {
         }
     }
 
+    /** An amount shown in the enabled currencies. */
     private VBox amounts(double value) {
         VBox box = new VBox(4);
         box.setAlignment(Pos.CENTER_RIGHT);
@@ -425,10 +443,12 @@ public class CheckoutPage {
         return box;
     }
 
+    /** A "title ... value" row. */
     private HBox row(String title, javafx.scene.Node value) {
         return row(new Label(title), value);
     }
 
+    /** Same with any control as the title. */
     private HBox row(javafx.scene.Node title, javafx.scene.Node value) {
         Region gap = new Region();
         HBox.setHgrow(gap, Priority.ALWAYS);
@@ -437,6 +457,7 @@ public class CheckoutPage {
         return row;
     }
 
+    /** Updates balance, change and which buttons are enabled. */
     private void refresh() {
         BigDecimal total = paid(), balance = due().subtract(total);
         receivedTitle.setText("Received (" + (inputLbp ? "LBP" : "USD") + ")");
@@ -458,10 +479,12 @@ public class CheckoutPage {
         print.setDisable(pay.isDisabled());
     }
 
+    /** Closes the window unless a payment is being saved. */
     private void dismiss() {
         if (!completing) host.getChildren().remove(overlay);
     }
 
+    /** Saves the sale (or inventory ticket) once, then shows the receipt if asked. */
     private void complete(boolean receiptRequested) {
         if (completing) return;
         completing = true;
@@ -496,6 +519,7 @@ public class CheckoutPage {
         }
     }
 
+    /** The receipt shown after payment. */
     private VBox receipt(int id, double cashChange) {
         VBox receipt =
                 ScreenUtil.card(

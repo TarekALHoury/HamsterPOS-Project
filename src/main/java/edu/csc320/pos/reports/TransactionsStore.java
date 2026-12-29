@@ -11,17 +11,21 @@ import java.util.*;
 public final class TransactionsStore {
     private final Connection db;
 
+    /** Works on a database connection. */
     public TransactionsStore(Connection db) {
         this.db = db;
     }
 
+    /** An entry of a filter drop-down. */
     public record Choice(int id, String name) {
+        /** Shows the name. */
         @Override
         public String toString() {
             return name;
         }
     }
 
+    /** What the user is filtering by. */
     public record Filter(
             ReportDateFilter.Period period,
             String search,
@@ -31,11 +35,14 @@ public final class TransactionsStore {
             String service,
             Integer staff) {}
 
+    /** One ticket in the list. */
     public record Row(
             Models.SaleSummary sale, String phone, String payment, int items, double discount) {}
 
+    /** One product line of a ticket. */
     public record Item(String code, String product, int quantity, double net) {}
 
+    /** The lines of a ticket, using its latest correction. */
     public List<Item> items(int ticket) throws SQLException {
         List<Item> result = new ArrayList<>();
         // Match the receipt's latest correction, when one exists.
@@ -64,22 +71,27 @@ public final class TransactionsStore {
         return result;
     }
 
+    /** Totals of the filtered tickets. */
     public record Summary(long count, long active, double sales, double discounts) {
+        /** Average value of a sale. */
         public double average() {
             return count == 0 ? 0 : sales / count;
         }
     }
 
+    /** Customers for the filter. */
     public List<Choice> customers() throws SQLException {
         return choices(
                 "SELECT id,name || CASE WHEN phone='' THEN '' ELSE ' · ' || phone END FROM"
                         + " customers ORDER BY name");
     }
 
+    /** Users for the filter. */
     public List<Choice> staff() throws SQLException {
         return choices("SELECT id,name FROM users ORDER BY name");
     }
 
+    /** Reads id and name pairs. */
     private List<Choice> choices(String sql) throws SQLException {
         List<Choice> result = new ArrayList<>();
         try (var s = db.createStatement();
@@ -89,6 +101,7 @@ public final class TransactionsStore {
         return result;
     }
 
+    /** Tickets that match the filters. */
     public List<Row> rows(Filter f) throws SQLException {
         StringBuilder sql =
                 new StringBuilder(
@@ -162,6 +175,7 @@ public final class TransactionsStore {
         return result;
     }
 
+    /** Adds up the totals. */
     public static Summary summarize(List<Row> rows) {
         long count = 0, active = 0;
         double sales = 0, discounts = 0;

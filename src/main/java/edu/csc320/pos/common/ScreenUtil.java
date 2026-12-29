@@ -15,10 +15,15 @@ import javafx.util.Duration;
 
 import java.util.Optional;
 
-/** Small reusable UI helpers; screen-specific behavior stays in each page. */
+/**
+ * Shared building blocks used by many screens: the header, cards, buttons, switches, popups and
+ * input checks.
+ */
 public final class ScreenUtil {
+    /** Not meant to be created. */
     private ScreenUtil() {}
 
+    /** A screen with the standard header on top. */
     public static BorderPane shell(AppState app, String title, Node content) {
         BorderPane root = new BorderPane();
         root.getStyleClass().add("app-root");
@@ -28,10 +33,12 @@ public final class ScreenUtil {
         return root;
     }
 
+    /** The dark top bar: menu, name, clock, page title and user. */
     public static HBox header(AppState app, String title) {
         return header(app, title, null);
     }
 
+    /** Same, with something in the middle such as a search box. */
     public static HBox header(AppState app, String title, Node center) {
         Label brand = new Label("HAMSTER");
         brand.getStyleClass().add("brand");
@@ -58,10 +65,12 @@ public final class ScreenUtil {
         return h;
     }
 
+    /** The menu button. */
     public static Button mainMenu(AppState app) {
         return mainMenu(app, "");
     }
 
+    /** The menu button, knowing which screen it is on. */
     public static Button mainMenu(AppState app, String currentPage) {
         VBox bars = new VBox(4);
         bars.setAlignment(Pos.CENTER);
@@ -82,6 +91,7 @@ public final class ScreenUtil {
         return menu;
     }
 
+    /** A white rounded box. */
     public static VBox card(Node... nodes) {
         VBox box = new VBox(12, nodes);
         box.setPadding(new Insets(18));
@@ -89,6 +99,7 @@ public final class ScreenUtil {
         return box;
     }
 
+    /** A section title. */
     public static Label heading(String value) {
         Label l = new Label(value);
         l.getStyleClass().add("section-title");
@@ -114,6 +125,7 @@ public final class ScreenUtil {
         return toggle;
     }
 
+    /** A purple main button. */
     public static Button primary(String text) {
         Button b = new Button(text);
         b.getStyleClass().add("primary-button");
@@ -121,7 +133,7 @@ public final class ScreenUtil {
         return b;
     }
 
-    /** JavaFX does not clip TableView's VirtualFlow to CSS background radii. */
+    /** Rounds the corners of tables, which CSS alone cannot do. */
     public static void clipTables(Parent root) {
         for (Node node : root.lookupAll(".table-view"))
             if (node instanceof TableView<?> table
@@ -136,9 +148,7 @@ public final class ScreenUtil {
             }
     }
 
-    /**
-     * Small, reusable feedback for ordinary controls. Strong table feedback stays in TablesPage.
-     */
+    /** A small grow and press animation for buttons. */
     public static void addSubtleHover(Node node) {
         if (node.getProperties().putIfAbsent("subtle-hover-installed", Boolean.TRUE) != null)
             return;
@@ -191,19 +201,22 @@ public final class ScreenUtil {
                 });
     }
 
+    /** An error popup. */
     public static void error(String heading, String text) {
         message(heading, text, null);
     }
 
+    /** An error popup that runs something after OK. */
     public static void error(String heading, String text, Runnable closed) {
         message(heading, text, closed);
     }
 
+    /** A message popup. */
     public static void info(String heading, String text) {
         message(heading, text, null);
     }
 
-    /** One-button HAMSTER popup. It stays on top if the page behind it is rebuilt. */
+    /** Builds the one-button popup; the same message is not shown twice. */
     private static void message(String heading, String text, Runnable closed) {
         StackPane host = popupHost();
         String body = text == null || text.isBlank() ? "An unexpected error occurred." : text;
@@ -238,6 +251,7 @@ public final class ScreenUtil {
         ok.requestFocus();
     }
 
+    /** The window layer popups are added to. */
     private static StackPane popupHost() {
         for (javafx.stage.Window w : javafx.stage.Window.getWindows())
             if (w.isShowing()
@@ -246,6 +260,7 @@ public final class ScreenUtil {
         return null;
     }
 
+    /** The card shared by all popups. */
     private static StackPane popup(String heading, String text, Button... buttons) {
         Label brand = new Label("HAMSTER"), title = new Label(heading), message = new Label(text);
         brand.getStyleClass().add("popup-brand");
@@ -278,6 +293,7 @@ public final class ScreenUtil {
         return overlay;
     }
 
+    /** "Are you sure?" popup for clearing the cart. */
     public static void confirmInApp(String text, Runnable confirmed) {
         confirmInApp(
                 "Clear cart?",
@@ -286,6 +302,7 @@ public final class ScreenUtil {
                 confirmed);
     }
 
+    /** "Are you sure?" popup with your own title and button. */
     public static void confirmInApp(
             String heading, String text, String action, Runnable confirmed) {
         StackPane host = popupHost();
@@ -313,11 +330,13 @@ public final class ScreenUtil {
         host.getChildren().add(overlay);
     }
 
+    /** Whether the question deletes something, so the button is red. */
     private static boolean destructive(String text) {
         return text.toLowerCase(java.util.Locale.ROOT)
                 .matches(".*\\b(clear|delete|remove|void|refund|irreversible)\\b.*");
     }
 
+    /** Gives a standard dialog the app's style. */
     public static void styleDialog(Dialog<?> dialog) {
         DialogPane pane = dialog.getDialogPane();
         pane.getStylesheets().add(ScreenUtil.class.getResource("/style.css").toExternalForm());
@@ -374,12 +393,14 @@ public final class ScreenUtil {
                 });
     }
 
+    /** A new styled dialog. */
     public static <T> Dialog<T> styledDialog() {
         Dialog<T> dialog = new Dialog<>();
         styleDialog(dialog);
         return dialog;
     }
 
+    /** Asks for one line of text. */
     public static Optional<String> prompt(String title, String label, String initial) {
         TextInputDialog d = new TextInputDialog(initial);
         styleDialog(d);
@@ -389,6 +410,7 @@ public final class ScreenUtil {
         return d.showAndWait();
     }
 
+    /** Text to decimal number, with a readable error. */
     public static double number(String value, String label) {
         try {
             return Double.parseDouble(value.trim());
@@ -397,6 +419,7 @@ public final class ScreenUtil {
         }
     }
 
+    /** Text to whole number, with a readable error. */
     public static int whole(String value, String label) {
         try {
             return Integer.parseInt(value.trim());

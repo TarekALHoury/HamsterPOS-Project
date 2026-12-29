@@ -19,7 +19,10 @@ import javafx.scene.layout.*;
 import java.util.*;
 import java.util.function.Function;
 
-/** Ticket workspace; calculations and persistence live in InventoryStore. */
+/**
+ * Stock > Inventory: build a purchase, return or transfer ticket, hold it or complete it, and look
+ * at past tickets.
+ */
 public class InventoryPage {
     private final AppState app;
     private final InventoryStore store;
@@ -39,11 +42,13 @@ public class InventoryPage {
     private final Map<Integer, String> categoryNames = new HashMap<>();
     private boolean loading;
 
+    /** Keeps the app state and inventory data. */
     public InventoryPage(AppState app) {
         this.app = app;
         store = new InventoryStore(app.db());
     }
 
+    /** Builds the ticket form, the ticket lines and the product grid. */
     public Parent view() {
         reason.getItems().setAll(PURCHASE, RETURN, TRANSFER);
         location.getItems().setAll(store.names(true));
@@ -255,6 +260,7 @@ public class InventoryPage {
         return SectionNavigation.stock(app, "Inventory", responsive);
     }
 
+    /** Creates a text column for a table. */
     private static <T> TableColumn<T, String> column(String name, Function<T, String> value) {
         TableColumn<T, String> c = new TableColumn<>(name);
         c.setCellValueFactory(v -> new SimpleStringProperty(value.apply(v.getValue())));
@@ -290,6 +296,7 @@ public class InventoryPage {
         return c;
     }
 
+    /** Runs an action and shows an error popup if it fails. */
     private void attempt(Runnable action) {
         try {
             action.run();
@@ -300,6 +307,7 @@ public class InventoryPage {
         }
     }
 
+    /** Shows "Supplier" or "To Location" depending on the reason. */
     private void configurePartner(Named previous) {
         boolean transfer = TRANSFER.equals(reason.getValue());
         locationLabel.setText(transfer ? "From Location" : "Stock Location");
@@ -313,11 +321,13 @@ public class InventoryPage {
         discount.setDisable(transfer);
     }
 
+    /** Starts a new empty ticket. */
     private void reset() {
         ticket = new Ticket();
         populate();
     }
 
+    /** Copies the ticket into the form. */
     private void populate() {
         loading = true;
         date.setValue(ticket.date);
@@ -339,6 +349,7 @@ public class InventoryPage {
         loadProducts();
     }
 
+    /** Copies the form back into the ticket. */
     private void capture() {
         ticket.date = date.getValue();
         ticket.reason = reason.getValue();
@@ -355,6 +366,7 @@ public class InventoryPage {
         store.validate(ticket);
     }
 
+    /** Fills the product list for the chosen location and category. */
     private void loadProducts() {
         quantities = store.quantities(location.getValue() == null ? 1 : location.getValue().id());
         Category selected = category.getValue();
@@ -369,6 +381,7 @@ public class InventoryPage {
                                 .toList());
     }
 
+    /** Adds a product to the ticket, or one more of it. */
     private void add(ProductDetails p) {
         CartItem existing =
                 ticket.lines.stream()
@@ -397,6 +410,7 @@ public class InventoryPage {
         lines.getSelectionModel().select(existing);
     }
 
+    /** Redraws the lines and totals. */
     private void refreshTicket() {
         ticket.discount =
                 Math.min(ticket.discount, Math.max(0, ticket.subtotal() - ticket.itemDiscounts()));
@@ -415,10 +429,12 @@ public class InventoryPage {
                         + app.primaryMoney(ticket.total()));
     }
 
+    /** The window layer popups are added to. */
     private StackPane host() {
         return (StackPane) lines.getScene().getRoot();
     }
 
+    /** Completes the ticket, taking payment unless it is a transfer. */
     private void settle() {
         capture();
         Ticket settling = ticket;
@@ -449,6 +465,7 @@ public class InventoryPage {
                     .show(host());
     }
 
+    /** A popup with a title and a Close button. */
     private StackPane modal(String title, javafx.scene.Node content) {
         StackPane host = host(), overlay = new StackPane();
         overlay.getStyleClass().add("modal-overlay");
@@ -465,6 +482,7 @@ public class InventoryPage {
         return overlay;
     }
 
+    /** Lists held or completed tickets. */
     private void showTickets(boolean completed) {
         TableView<Ticket> list = new TableView<>();
         list.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -528,6 +546,7 @@ public class InventoryPage {
                 });
     }
 
+    /** The supplier, or "from → to" for a transfer. */
     private String party(Ticket t) {
         String from =
                 store.names(true).stream()
@@ -552,6 +571,7 @@ public class InventoryPage {
                         + from;
     }
 
+    /** Shows the lines of one ticket. */
     private void inspect(Ticket t) {
         TableView<CartItem> table = new TableView<>();
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);

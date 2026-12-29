@@ -9,10 +9,12 @@ import java.util.*;
 public final class CheckoutData {
     private final Database db;
 
+    /** Works on the shared database connection. */
     public CheckoutData(Database db) {
         this.db = db;
     }
 
+    /** Short form of cash payment, used by tests. */
     public int completeSale(
             User user,
             DiningTable table,
@@ -25,7 +27,10 @@ public final class CheckoutData {
                 user, table, cart, orderId, received, orderDiscount, customerId, "CASH");
     }
 
-    /** Monetary payment values are stored in the same USD base units as order totals. */
+    /**
+     * Single-method payment (all cash or all card). Used by tests; the Pay screen uses the version
+     * with a payment list.
+     */
     public int completeSale(
             User user,
             DiningTable table,
@@ -102,6 +107,7 @@ public final class CheckoutData {
         }
     }
 
+    /** One payment on a sale: cash or card, USD or LBP, with the exchange rate used. */
     public record SalePayment(
             String method,
             String currency,
@@ -109,6 +115,7 @@ public final class CheckoutData {
             java.math.BigDecimal baseAmount,
             java.math.BigDecimal exchangeRate) {}
 
+    /** The payments recorded for an order. */
     public List<SalePayment> salePayments(int orderId) {
         List<SalePayment> payments = new ArrayList<>();
         try (PreparedStatement p =
@@ -133,6 +140,10 @@ public final class CheckoutData {
         }
     }
 
+    /**
+     * Used by the Pay screen. Checks the payments cover the total, saves the sale, takes the stock
+     * and frees the table, all in one transaction so it either fully happens or not at all.
+     */
     public int completeSale(
             User user,
             DiningTable table,
@@ -183,6 +194,7 @@ public final class CheckoutData {
             paid = paid.add(payment.baseAmount());
             if (payment.method().equals("CASH")) cash = cash.add(payment.baseAmount());
         }
+        // Money checks use BigDecimal, which does not have the rounding errors of double.
         if (paid.compareTo(due) < 0)
             throw new IllegalArgumentException("Payments do not cover the total.");
         if (paid.compareTo(due) > 0 && cash.signum() == 0)

@@ -14,6 +14,7 @@ import javafx.scene.layout.*;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 
+/** Choosing options (size, extras...) before a product is added to the order. */
 public class ProductOptionsPage {
     private final AppState app;
     private final Product product;
@@ -22,6 +23,7 @@ public class ProductOptionsPage {
     private final Set<String> required = new HashSet<>();
     private final Button add = ScreenUtil.primary("Add to cart");
 
+    /** Used on its own screen. */
     public ProductOptionsPage(AppState app, Product product, List<AddOn> options) {
         this.app = app;
         this.product = product;
@@ -32,12 +34,14 @@ public class ProductOptionsPage {
 
     private Runnable dismiss, added;
 
+    /** Used inside the sales screen: says what to do on cancel and after adding. */
     public Parent view(Runnable onCancel, Runnable onAdded) {
         dismiss = onCancel;
         added = onAdded;
         return view();
     }
 
+    /** Builds the option cards, group by group. */
     public Parent view() {
         VBox groups = new VBox(24);
         ScrollPane scroll = new ScrollPane(groups);
@@ -158,6 +162,7 @@ public class ProductOptionsPage {
         return panel;
     }
 
+    /** The options that are ticked. */
     private List<AddOn> selected() {
         return choices.entrySet().stream()
                 .filter(e -> e.getValue().getAsBoolean())
@@ -165,6 +170,7 @@ public class ProductOptionsPage {
                 .toList();
     }
 
+    /** Enables Add only when every required group has a choice, and updates the price. */
     private void refresh() {
         List<AddOn> selected = selected();
         add.setDisable(

@@ -27,7 +27,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.shape.SVGPath;
 import javafx.util.Duration;
 
-/** Shared navigation drawer opened by the header on every authenticated page. */
+/** The side menu that slides in from the left. It only lists screens the user's role may open. */
 public final class AppSidebar {
     private static final double WIDTH = 272;
     private final AppState app;
@@ -47,6 +47,7 @@ public final class AppSidebar {
                 }
             };
 
+    /** Keeps what the menu needs. */
     private AppSidebar(AppState app, String currentPage, Scene scene, StackPane host) {
         this.app = app;
         this.currentPage = currentPage;
@@ -54,6 +55,7 @@ public final class AppSidebar {
         this.host = host;
     }
 
+    /** Opens the menu unless it is already open. */
     public static void open(Button owner, AppState app, String currentPage) {
         if (owner.getScene() == null || !(owner.getScene().getRoot() instanceof StackPane host))
             return;
@@ -61,6 +63,7 @@ public final class AppSidebar {
         new AppSidebar(app, currentPage, owner.getScene(), host).show();
     }
 
+    /** Builds the menu items and slides it in. */
     private void show() {
         overlay.getStyleClass().add("drawer-overlay");
         scrim.getStyleClass().add("drawer-scrim");
@@ -168,10 +171,12 @@ public final class AppSidebar {
         animate(0, 1, 210, null);
     }
 
+    /** Whether this user may open a screen. */
     private boolean allowed(String area) {
         return app.db().userData().canOpen(app.user(), area);
     }
 
+    /** A group heading such as REGISTER. */
     private Label section(String text) {
         Label label = new Label(text);
         label.getStyleClass().add("sidebar-section");
@@ -179,6 +184,7 @@ public final class AppSidebar {
         return label;
     }
 
+    /** One menu entry. */
     private Button item(String text, String path, Runnable destination) {
         Button button = new Button(text, icon(path, "sidebar-icon"));
         button.getStyleClass().addAll("sidebar-item", "drawer-item");
@@ -191,6 +197,7 @@ public final class AppSidebar {
         return button;
     }
 
+    /** Which entry to highlight for the current screen. */
     private String activeSection() {
         return switch (currentPage) {
             case "Tables", "Sales", "Receipt" -> "Sales";
@@ -200,6 +207,7 @@ public final class AppSidebar {
         };
     }
 
+    /** Draws an outline icon. */
     private Node icon(String path, String styleClass) {
         SVGPath drawing = new SVGPath();
         drawing.setContent(path);
@@ -212,6 +220,7 @@ public final class AppSidebar {
         return box;
     }
 
+    /** Closes the menu and opens the chosen screen. */
     private void navigate(Runnable destination) {
         if (closing) return;
         closing = true;
@@ -220,6 +229,7 @@ public final class AppSidebar {
         destination.run();
     }
 
+    /** Slides the menu out. */
     private void close() {
         if (closing) return;
         closing = true;
@@ -227,6 +237,7 @@ public final class AppSidebar {
         animate(-WIDTH, 0, 180, () -> host.getChildren().remove(overlay));
     }
 
+    /** The slide and fade animation. */
     private void animate(double x, double opacity, int millis, Runnable finished) {
         if (activeAnimation != null) activeAnimation.stop();
         TranslateTransition slide = new TranslateTransition(Duration.millis(millis), drawer);

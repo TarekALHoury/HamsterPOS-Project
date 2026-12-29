@@ -13,20 +13,30 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
-/** Opens the SQLite file, creates the tables and hands out one data class per topic. */
+/**
+ * The single connection to the SQLite file data/restaurant-pos.db. It creates the tables, upgrades
+ * older databases and hands out one data class per topic (users(), products, orders...). Screens
+ * reach it through app.db().
+ */
 public final class Database implements AutoCloseable {
     public Connection connection;
 
+    /** The open JDBC connection, used by the data classes to run their SQL. */
     public Connection connection() {
         return connection;
     }
 
     public static final DateTimeFormatter TIME = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
+    /**
+     * Runs once at startup: opens the database, creates any missing table or column, then adds the
+     * starting data.
+     */
     public void initialize() {
         try {
             Files.createDirectories(Path.of("data"));
             connection = DriverManager.getConnection("jdbc:sqlite:data/restaurant-pos.db");
+            // Foreign keys are off by default in SQLite, so switch them on for this connection.
             try (Statement s = connection.createStatement()) {
                 s.execute("PRAGMA foreign_keys=ON");
                 s.execute("PRAGMA journal_mode=WAL");
@@ -144,6 +154,9 @@ public final class Database implements AutoCloseable {
         }
     }
 
+    /**
+     * Upgrades an existing database by adding a column only when the table does not have it yet.
+     */
     public void addColumnIfMissing(String table, String column, String definition)
             throws SQLException {
         boolean found = false;
@@ -162,10 +175,12 @@ public final class Database implements AutoCloseable {
             }
     }
 
+    /** Cash register sessions (kept with the register screens). */
     public RegisterStore registers() {
         return new RegisterStore(this);
     }
 
+    /** Runs a query that returns one number, such as a COUNT or a SUM. */
     public double scalar(String sql) {
         try (Statement s = connection.createStatement();
                 ResultSet r = s.executeQuery(sql)) {
@@ -175,6 +190,10 @@ public final class Database implements AutoCloseable {
         }
     }
 
+    /**
+     * Runs an INSERT, UPDATE or DELETE. Values replace the ? marks in order, which prevents SQL
+     * injection.
+     */
     public void execute(String sql, Object... values) {
         try (PreparedStatement p = connection.prepareStatement(sql)) {
             for (int i = 0; i < values.length; i++) p.setObject(i + 1, values[i]);
@@ -184,16 +203,19 @@ public final class Database implements AutoCloseable {
         }
     }
 
+    /** The current date and time as text, the format all tables store. */
     public String now() {
         return LocalDateTime.now().withNano(0).format(TIME);
     }
 
+    /** Turns a checked database exception into an unchecked one with a readable message. */
     public RuntimeException failure(Exception e) {
         return e instanceof RuntimeException r
                 ? r
                 : new IllegalStateException("Database operation failed: " + e.getMessage(), e);
     }
 
+    /** Undoes the current transaction after an error. */
     public void rollback() {
         try {
             connection.rollback();
@@ -201,6 +223,7 @@ public final class Database implements AutoCloseable {
         }
     }
 
+    /** Ends transaction mode, so each statement is saved immediately again. */
     public void autoCommit() {
         try {
             connection.setAutoCommit(true);
@@ -208,6 +231,7 @@ public final class Database implements AutoCloseable {
         }
     }
 
+    /** Closes the connection when the app exits. */
     @Override
     public void close() {
         try {
@@ -216,46 +240,57 @@ public final class Database implements AutoCloseable {
         }
     }
 
+    /** Saved settings. */
     public SettingsData settings() {
         return new SettingsData(this);
     }
 
+    /** Users, PINs and roles. */
     public UserData userData() {
         return new UserData(this);
     }
 
+    /** Product categories. */
     public CategoryData categoryData() {
         return new CategoryData(this);
     }
 
+    /** Products and stock. */
     public ProductData productData() {
         return new ProductData(this);
     }
 
+    /** Product add-ons. */
     public AddOnData addOnData() {
         return new AddOnData(this);
     }
 
+    /** Tables and floors. */
     public TableData tableData() {
         return new TableData(this);
     }
 
+    /** Customers. */
     public CustomerData customerData() {
         return new CustomerData(this);
     }
 
+    /** Open and held orders. */
     public OrderData orderData() {
         return new OrderData(this);
     }
 
+    /** Payments. */
     public CheckoutData checkoutData() {
         return new CheckoutData(this);
     }
 
+    /** Paid tickets, refunds and voids. */
     public HistoryData historyData() {
         return new HistoryData(this);
     }
 
+    /** Today's cash totals. */
     public CashData cashData() {
         return new CashData(this);
     }

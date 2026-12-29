@@ -12,7 +12,7 @@ import javafx.scene.Parent;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
-/** Category master list and compact details form. */
+/** Stock > Categories: add, rename, reorder and delete categories. */
 public class CategoriesPage {
     private final AppState app;
     private final ListView<Category> list = new ListView<>();
@@ -21,10 +21,12 @@ public class CategoriesPage {
             displayOrder = new TextField();
     private Category selected;
 
+    /** Keeps the app state. */
     public CategoriesPage(AppState app) {
         this.app = app;
     }
 
+    /** Builds the list and form. */
     public Parent view() {
         search.setPromptText("Search categories...");
         search.getStyleClass().add("management-search");
@@ -120,6 +122,7 @@ public class CategoriesPage {
         return SectionNavigation.stock(app, "Categories", body);
     }
 
+    /** Puts a label and input on one row of the form. */
     private void addField(GridPane grid, int row, String text, Control control) {
         Label label = new Label(text);
         label.getStyleClass().add("form-label");
@@ -128,6 +131,7 @@ public class CategoriesPage {
         grid.add(control, 1, row);
     }
 
+    /** Fills the list and optionally selects a category. */
     private void load(Integer id) {
         String q = search.getText() == null ? "" : search.getText().toLowerCase();
         list.setItems(
@@ -142,6 +146,7 @@ public class CategoriesPage {
                     .ifPresent(c -> list.getSelectionModel().select(c));
     }
 
+    /** Empties the form for a new category. */
     private void newCategory() {
         list.getSelectionModel().clearSelection();
         selected = null;
@@ -150,12 +155,14 @@ public class CategoriesPage {
         name.requestFocus();
     }
 
+    /** Shows the selected category. */
     private void fill(Category c) {
         selected = c;
         name.setText(c.name());
         displayOrder.setText(String.valueOf(c.displayOrder()));
     }
 
+    /** Undoes changes in the form. */
     private void cancel() {
         if (selected == null) newCategory();
         else
@@ -166,6 +173,7 @@ public class CategoriesPage {
                             .orElse(selected));
     }
 
+    /** Checks and saves the category. */
     private void save() {
         try {
             if (name.getText().isBlank())
@@ -189,6 +197,7 @@ public class CategoriesPage {
         }
     }
 
+    /** Deletes after confirmation (only if no product uses it). */
     private void delete() {
         if (selected == null) {
             ScreenUtil.error("No category selected", "Select a category first.");

@@ -15,7 +15,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.function.Function;
 
-/** Profit report: summary boxes, then a product table for the chosen dates. */
+/** Reports > Sales profit: summary boxes and a table per product. */
 public final class SalesProfitPage {
     private final AppState app;
     private final SalesProfitStore store;
@@ -23,11 +23,13 @@ public final class SalesProfitPage {
     private final GridPane cards = new GridPane();
     private final Label range = new Label();
 
+    /** Keeps the app state and report data. */
     public SalesProfitPage(AppState app) {
         this.app = app;
         store = new SalesProfitStore(app.db());
     }
 
+    /** Builds the screen. */
     public Parent view() {
         range.getStyleClass().add("dashboard-muted");
         var today = ReportDateFilter.preset("Today", LocalDate.now());
@@ -58,6 +60,7 @@ public final class SalesProfitPage {
         return page;
     }
 
+    /** Sets up the columns. */
     private void buildTable() {
         table.setId("profit-table");
         table.setPlaceholder(new Label("No completed sales in this period."));
@@ -74,6 +77,7 @@ public final class SalesProfitPage {
         column("Units", 64, SalesProfitStore.Row::units, String::valueOf);
     }
 
+    /** Margin column, green for a profit and red for a loss. */
     private void marginColumn() {
         TableColumn<SalesProfitStore.Row, SalesProfitStore.Row> column =
                 new TableColumn<>("Margin");
@@ -104,6 +108,7 @@ public final class SalesProfitPage {
         table.getColumns().add(column);
     }
 
+    /** Adds one column. */
     private <T> void column(
             String title,
             double width,
@@ -125,6 +130,7 @@ public final class SalesProfitPage {
         table.getColumns().add(column);
     }
 
+    /** Reloads the figures for the chosen dates. */
     private void refresh(ReportDateFilter.Period period) {
         range.setText(period.label());
         List<SalesProfitStore.Row> rows;
@@ -173,6 +179,7 @@ public final class SalesProfitPage {
         card(7, "Units sold", String.valueOf(total.units()), "Across all products", null);
     }
 
+    /** One summary box. */
     private void card(int index, String title, String value, String note, String valueStyle) {
         Label heading = new Label(title), amount = new Label(value), detail = new Label(note);
         heading.getStyleClass().add("dashboard-muted");
@@ -186,15 +193,18 @@ public final class SalesProfitPage {
         cards.add(card, index % 4, index / 4);
     }
 
+    /** Formats a price, including negative values. */
     private String money(double value) {
         if (Math.abs(value) < 0.005) return app.primaryMoney(0);
         return value < 0 ? "-" + app.primaryMoney(-value) : app.primaryMoney(value);
     }
 
+    /** Formats a discount with a minus sign. */
     private String discount(double value) {
         return value < 0.005 ? money(0) : "-" + app.primaryMoney(value);
     }
 
+    /** Formats a percentage. */
     private static String percent(double value) {
         return (Math.round(value * 100) / 100.0 + "%").replace(".0%", "%");
     }

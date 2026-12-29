@@ -13,18 +13,23 @@ import javafx.scene.layout.*;
 
 import java.util.*;
 
-/** Reusable customization groups and a two-step in-app editor. */
+/**
+ * Stock > Add-ons & Options: groups such as Size or Extras, their options and prices, and which
+ * products offer them.
+ */
 public class AddOnsPage {
     private final AppState app;
     private final CustomizationStore store;
     private final VBox rows = new VBox(10);
     private final TextField search = new TextField();
 
+    /** Keeps the app state and option data. */
     public AddOnsPage(AppState app) {
         this.app = app;
         store = new CustomizationStore(app.db());
     }
 
+    /** Builds the screen. */
     public Parent view() {
         search.setPromptText("Search customization groups…");
         search.textProperty().addListener((o, a, b) -> load());
@@ -41,6 +46,7 @@ public class AddOnsPage {
         return SectionNavigation.stock(app, "Add-ons & Options", body);
     }
 
+    /** Lists the groups that match the search. */
     private void load() {
         rows.getChildren().clear();
         for (Group group : store.groups()) {
@@ -76,6 +82,7 @@ public class AddOnsPage {
         }
     }
 
+    /** Popup to create or edit a group and its options. */
     private void edit(Group original) {
         StackPane host = (StackPane) rows.getScene().getRoot(), overlay = new StackPane();
         overlay.getStyleClass().add("modal-overlay");
@@ -269,6 +276,7 @@ public class AddOnsPage {
         host.getChildren().add(overlay);
     }
 
+    /** A small form label. */
     private Label field(String text) {
         Label label = new Label(text);
         label.getStyleClass().add("form-label");
@@ -276,6 +284,7 @@ public class AddOnsPage {
         return label;
     }
 
+    /** A large selectable card, such as "Pick one" or "Pick many". */
     private ToggleButton choice(String title, String hint) {
         Label name = new Label(title), detail = new Label(hint);
         name.getStyleClass().add("choice-title");
@@ -292,8 +301,10 @@ public class AddOnsPage {
         return button;
     }
 
+    /** The inputs of one option row. */
     private record OptionEditor(TextField name, TextField price, TextField description) {}
 
+    /** Adds an option row to the popup. */
     private void addOption(VBox rows, List<OptionEditor> editors, Option value) {
         TextField name = new TextField(value == null ? "" : value.name());
         TextField price =
@@ -353,6 +364,7 @@ public class AddOnsPage {
         renumber(rows);
     }
 
+    /** Updates "Option 1, 2, 3" after a row is removed. */
     private void renumber(VBox rows) {
         for (int i = 0; i < rows.getChildren().size(); i++) {
             VBox row = (VBox) rows.getChildren().get(i);

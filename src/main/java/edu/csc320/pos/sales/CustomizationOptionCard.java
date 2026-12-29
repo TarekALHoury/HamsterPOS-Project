@@ -4,8 +4,9 @@ import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
-/** Touch-friendly selection tile shared by single and multiple choice groups. */
+/** A tappable card for one option, with its name and extra price. */
 public final class CustomizationOptionCard extends ToggleButton {
+    /** Builds the card. */
     public CustomizationOptionCard(String name, String price) {
         Label title = new Label(name);
         title.setWrapText(true);
