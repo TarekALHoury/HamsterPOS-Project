@@ -554,3 +554,7 @@
 .profit-note { -fx-font-size: 11px; -fx-text-fill: #77717f; }
 #profit-table .table-cell.profit-gain { -fx-text-fill: #2e9b47; }
 #profit-table .table-cell.profit-loss { -fx-text-fill: #d12a2a; }
+
+/* Maintenance */
+.maintenance-tile { -fx-background-color: white; -fx-background-radius: 10; -fx-border-color: #e2dce9; -fx-border-radius: 10; -fx-pref-width: 196; -fx-pref-height: 78; -fx-alignment: center-left; -fx-padding: 10 14; -fx-font-size: 14px; -fx-cursor: hand; }
+.maintenance-tile:hover { -fx-border-color: #9b24f5; }

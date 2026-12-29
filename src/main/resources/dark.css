@@ -91,3 +91,4 @@
 .stock-more > .label { -fx-text-fill: #ededf4; }
 .profit-card { -fx-background-color: #272730; -fx-border-color: #4b4057; }
 .profit-note { -fx-text-fill: #aaa5b5; }
+.maintenance-tile { -fx-background-color: #272730; -fx-border-color: #4b4057; -fx-text-fill: #ededf4; }

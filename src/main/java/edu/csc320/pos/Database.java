@@ -73,9 +73,14 @@ public class Database implements AutoCloseable {
             addColumnIfMissing("order_items","unit_cost","REAL");
             addColumnIfMissing("products","max_stock","INTEGER");
             addColumnIfMissing("products","oversell","TEXT NOT NULL DEFAULT 'DEFAULT'");
+            addColumnIfMissing("dining_tables","active","INTEGER NOT NULL DEFAULT 1");
+            execute("CREATE TABLE IF NOT EXISTS floors(name TEXT PRIMARY KEY)");
+            execute("CREATE TABLE IF NOT EXISTS cancel_reasons(id INTEGER PRIMARY KEY,name TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1)");
             try(Statement s=connection.createStatement()){s.executeUpdate("UPDATE categories SET display_order=id WHERE display_order=0");}
             seedData();
             execute("CREATE TABLE IF NOT EXISTS order_reversals(order_id INTEGER PRIMARY KEY REFERENCES orders(id),kind TEXT NOT NULL,register_id INTEGER NOT NULL,cash REAL NOT NULL,card REAL NOT NULL,restocked INTEGER NOT NULL,method TEXT NOT NULL,created_at TEXT NOT NULL)");
+            addColumnIfMissing("order_reversals","reason","TEXT");
+            addColumnIfMissing("order_reversals","user_id","INTEGER REFERENCES users(id)");
             new InventoryStore(this).initialize();
             new CustomizationStore(this).initialize();
             new RegisterStore(this).initialize();
@@ -88,7 +93,7 @@ public class Database implements AutoCloseable {
     }
 
     private void seedData() throws Exception {
-        if (count("users") == 0) createUser("Demo Cashier", "Cashier", "1234");
+        if (count("users") == 0) createUser("Demo Cashier", "Admin", "1234");
         if (count("categories") == 0) {
             String[] categories = {"Burgers", "Pizza", "Salads", "Drinks", "Desserts"};
             for (String name : categories) addCategory(name);
@@ -114,9 +119,18 @@ public class Database implements AutoCloseable {
             }
         }
         int tableCount = count("dining_tables");
-        if (tableCount < 16) {
-            for (int i=tableCount+1;i<=16;i++) addTable(i<=10 ? "Main Floor" : "Terrace", "Table " + i, i%5==0 ? 6 : 4);
+        // Seed tables only once, so tables deleted in Maintenance stay deleted.
+        if (tableCount == 0 && scalar("SELECT COUNT(*) FROM settings WHERE key='tables_seeded'") == 0) {
+            for (int i=1;i<=16;i++) addTable(i<=10 ? "Main Floor" : "Terrace", "Table " + i, i%5==0 ? 6 : 4);
         }
+        setDefault("tables_seeded", "true");
+        execute("INSERT OR IGNORE INTO floors(name) SELECT DISTINCT floor FROM dining_tables WHERE active=1");
+        if (scalar("SELECT COUNT(*) FROM settings WHERE key='reasons_seeded'") == 0) {
+            for (String reason : List.of("Customer changed their mind", "Wrong item entered", "Quality issue", "Duplicate order")) execute("INSERT INTO cancel_reasons(name) VALUES(?)", reason);
+            setDefault("reasons_seeded", "true");
+        }
+        // There must always be someone who can open Maintenance.
+        execute("UPDATE users SET role='Admin' WHERE id=(SELECT MIN(id) FROM users WHERE active=1) AND NOT EXISTS(SELECT 1 FROM users WHERE active=1 AND role='Admin')");
         setDefault("currency", "USD"); setDefault("currency_usd_enabled","true");setDefault("currency_lbp_enabled","true");setDefault("usd_lbp_rate","89500");setDefault("restaurant_name", "Hamster"); setDefault("opening_cash", "100.00");
         execute("UPDATE settings SET value='Hamster' WHERE key='restaurant_name' AND value IN ('Cedar Table','Hamster POS','HAMSTER POS')");
         execute("UPDATE products SET name='Hamster Chicken Burger' WHERE name='Cedar Chicken Burger'");
@@ -132,8 +146,30 @@ public class Database implements AutoCloseable {
             return null;
         } catch(Exception e){throw failure(e);}
     }
+    /** Screens a cashier can be given. Sales is always available and Maintenance never is. */
+    public static final List<String> CASHIER_AREAS=List.of("Order History","Close Cash","Stock","Reports");
+    public Set<String> cashierAccess(){
+        String saved=scalar("SELECT COUNT(*) FROM settings WHERE key='cashier_access'")==0?"Order History,Close Cash":setting("cashier_access");
+        return new HashSet<>(Arrays.asList(saved.split(",")));
+    }
+    public void saveCashierAccess(List<String> areas){saveSetting("cashier_access",String.join(",",areas));}
+    public boolean canOpen(User user,String area){return user!=null&&("Admin".equals(user.role())||CASHIER_AREAS.contains(area)&&cashierAccess().contains(area));}
+
+    /** PINs identify the user at sign in, so two active users cannot share one. */
+    private void checkPin(String pin,int ownerId){
+        if(!pin.matches("\\d{4,8}"))throw new IllegalArgumentException("PIN must contain 4 to 8 digits.");
+        User owner=authenticate(pin);
+        if(owner!=null&&owner.id()!=ownerId)throw new IllegalArgumentException("Choose a different PIN.");
+    }
+    public void updateUser(int id,String name,String role,String pin){
+        if(name==null||name.isBlank())throw new IllegalArgumentException("User name is required.");
+        boolean newPin=pin!=null&&!pin.isEmpty();if(newPin)checkPin(pin,id);
+        if(!"Admin".equals(role)&&scalar("SELECT COUNT(*) FROM users WHERE active=1 AND role='Admin' AND id<>"+id)==0)throw new IllegalArgumentException("Keep at least one Admin.");
+        execute("UPDATE users SET name=?,role=? WHERE id=?",name.trim(),role,id);
+        if(newPin)try{byte[] salt=new byte[16];new SecureRandom().nextBytes(salt);execute("UPDATE users SET pin_hash=?,salt=? WHERE id=?",hash(pin,salt),Base64.getEncoder().encodeToString(salt),id);}catch(Exception e){throw failure(e);}
+    }
     public void createUser(String name,String role,String pin) {
-        if(!pin.matches("\\d{4,8}")) throw new IllegalArgumentException("PIN must contain 4 to 8 digits.");
+        checkPin(pin,0);
         try { byte[] salt=new byte[16];new SecureRandom().nextBytes(salt);try(PreparedStatement p=connection.prepareStatement("INSERT INTO users(name,role,pin_hash,salt) VALUES(?,?,?,?)")){p.setString(1,name);p.setString(2,role);p.setString(3,hash(pin,salt));p.setString(4,Base64.getEncoder().encodeToString(salt));p.executeUpdate();} } catch(Exception e){throw failure(e);}
     }
     private String hash(String pin, byte[] salt) throws Exception { PBEKeySpec spec=new PBEKeySpec(pin.toCharArray(),salt,65_536,256);return Base64.getEncoder().encodeToString(SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded()); }
@@ -164,9 +200,9 @@ public class Database implements AutoCloseable {
     public Set<String> assignedAddOnGroups(int productId){Set<String> out=new LinkedHashSet<>();try(PreparedStatement p=connection.prepareStatement("SELECT DISTINCT a.group_name FROM addons a JOIN product_addons pa ON pa.addon_id=a.id WHERE pa.product_id=?")){p.setInt(1,productId);try(ResultSet r=p.executeQuery()){while(r.next())out.add(r.getString(1));}return out;}catch(Exception e){throw failure(e);}}
     public void setProductAddOnGroups(int productId,Set<String> groups){try{connection.setAutoCommit(false);execute("DELETE FROM product_addons WHERE product_id=?",productId);try(PreparedStatement p=connection.prepareStatement("INSERT INTO product_addons(product_id,addon_id) SELECT ?,id FROM addons WHERE group_name=? AND active=1")){for(String group:groups){p.setInt(1,productId);p.setString(2,group);p.addBatch();}p.executeBatch();}connection.commit();}catch(Exception e){rollback();throw failure(e);}finally{autoCommit();}}
 
-    public List<DiningTable> tables(String floor){List<DiningTable> out=new ArrayList<>();try(PreparedStatement p=connection.prepareStatement("SELECT * FROM dining_tables WHERE (?='' OR floor=?) ORDER BY id")){p.setString(1,floor);p.setString(2,floor);try(ResultSet r=p.executeQuery()){while(r.next()){Integer order=(Integer)r.getObject("open_order_id");out.add(new DiningTable(r.getInt("id"),r.getString("floor"),r.getString("name"),r.getInt("seats"),r.getBoolean("occupied"),order));}}return out;}catch(Exception e){throw failure(e);}}
-    public List<String> floors(){List<String> out=new ArrayList<>();try(Statement s=connection.createStatement();ResultSet r=s.executeQuery("SELECT DISTINCT floor FROM dining_tables ORDER BY floor")){while(r.next())out.add(r.getString(1));return out;}catch(Exception e){throw failure(e);}}
-    public void addTable(String floor,String name,int seats){execute("INSERT INTO dining_tables(floor,name,seats) VALUES(?,?,?)",floor,name,seats);}
+    public List<DiningTable> tables(String floor){List<DiningTable> out=new ArrayList<>();try(PreparedStatement p=connection.prepareStatement("SELECT * FROM dining_tables WHERE active=1 AND (?='' OR floor=?) ORDER BY id")){p.setString(1,floor);p.setString(2,floor);try(ResultSet r=p.executeQuery()){while(r.next()){Integer order=(Integer)r.getObject("open_order_id");out.add(new DiningTable(r.getInt("id"),r.getString("floor"),r.getString("name"),r.getInt("seats"),r.getBoolean("occupied"),order));}}return out;}catch(Exception e){throw failure(e);}}
+    public List<String> floors(){List<String> out=new ArrayList<>();try(Statement s=connection.createStatement();ResultSet r=s.executeQuery("SELECT name FROM floors ORDER BY name")){while(r.next())out.add(r.getString(1));return out;}catch(Exception e){throw failure(e);}}
+    public void addTable(String floor,String name,int seats){execute("INSERT OR IGNORE INTO floors(name) VALUES(?)",floor);execute("INSERT INTO dining_tables(floor,name,seats) VALUES(?,?,?)",floor,name,seats);}
 
     public int saveOpenOrder(User user,DiningTable table,List<CartItem> cart,Integer orderId,double orderDiscount,Integer customerId){
         validateStock(cart);

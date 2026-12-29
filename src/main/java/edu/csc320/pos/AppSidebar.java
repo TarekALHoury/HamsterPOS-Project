@@ -77,17 +77,17 @@ public final class AppSidebar {
         header.getStyleClass().add("sidebar-header");
 
         drawer.getChildren().addAll(
-            header,
-            section("REGISTER"),
-            item("Sales", "M2 3 H5 L8 16 H19 M6 6 H22 L20 12 H7 M10 20 A1.5 1.5 0 1 0 7 20 A1.5 1.5 0 1 0 10 20 M21 20 A1.5 1.5 0 1 0 18 20 A1.5 1.5 0 1 0 21 20", app::showTables),
-            item("Order History", "M3 5 H21 V9 C17 9 17 15 21 15 V19 H3 V15 C7 15 7 9 3 9 Z M15 7 V9 M15 11 V13 M15 15 V17", () -> app.show(new EditSalesPage(app).view(), "Order History")),
-            item("Close Cash", "M3 7 H21 V21 H3 Z M7 7 V3 H17 V7 M3 15 H21 M8 11 H16 M9 18 H15", () -> app.show(new CloseCashPage(app).view(), "Close Cash")),
-            section("ADMINISTRATION"),
-            item("Stock", "M7 4 L12 1 L17 4 V10 L12 13 L7 10 Z M7 4 L12 7 L17 4 M12 7 V13 M2 13 L7 10 L12 13 V19 L7 22 L2 19 Z M2 13 L7 16 L12 13 M7 16 V22 M12 13 L17 10 L22 13 V19 L17 22 L12 19 M12 13 L17 16 L22 13 M17 16 V22", () -> app.show(new StockPage(app).view(), "Stock")),
-            item("Reports", "M3 2 V22 H23 M7 18 V12 H10 V18 Z M13 18 V8 H16 V18 Z M19 18 V4 H22 V18 Z", () -> app.show(new ReportsPage(app).view(), "Reports")),
-            section("SYSTEM"),
-            item("Maintenance / Configuration", "M3 6 H21 M3 12 H21 M3 18 H21 M8 3 V9 M16 9 V15 M10 15 V21", () -> app.show(new SettingsPage(app).view(), "Settings"))
+            header
         );
+        drawer.getChildren().add(section("REGISTER"));
+        drawer.getChildren().add(item("Sales", "M2 3 H5 L8 16 H19 M6 6 H22 L20 12 H7 M10 20 A1.5 1.5 0 1 0 7 20 A1.5 1.5 0 1 0 10 20 M21 20 A1.5 1.5 0 1 0 18 20 A1.5 1.5 0 1 0 21 20", app::showTables));
+        if(allowed("Order History"))drawer.getChildren().add(item("Order History", "M3 5 H21 V9 C17 9 17 15 21 15 V19 H3 V15 C7 15 7 9 3 9 Z M15 7 V9 M15 11 V13 M15 15 V17", () -> app.show(new EditSalesPage(app).view(), "Order History")));
+        if(allowed("Close Cash"))drawer.getChildren().add(item("Close Cash", "M3 7 H21 V21 H3 Z M7 7 V3 H17 V7 M3 15 H21 M8 11 H16 M9 18 H15", () -> app.show(new CloseCashPage(app).view(), "Close Cash")));
+        if(allowed("Stock")||allowed("Reports"))drawer.getChildren().add(section("ADMINISTRATION"));
+        if(allowed("Stock"))drawer.getChildren().add(item("Stock", "M7 4 L12 1 L17 4 V10 L12 13 L7 10 Z M7 4 L12 7 L17 4 M12 7 V13 M2 13 L7 10 L12 13 V19 L7 22 L2 19 Z M2 13 L7 16 L12 13 M7 16 V22 M12 13 L17 10 L22 13 V19 L17 22 L12 19 M12 13 L17 16 L22 13 M17 16 V22", () -> app.show(new StockPage(app).view(), "Stock")));
+        if(allowed("Reports"))drawer.getChildren().add(item("Reports", "M3 2 V22 H23 M7 18 V12 H10 V18 Z M13 18 V8 H16 V18 Z M19 18 V4 H22 V18 Z", () -> app.show(new ReportsPage(app).view(), "Reports")));
+        if(allowed("Maintenance"))drawer.getChildren().add(section("SYSTEM"));
+        if(allowed("Maintenance"))drawer.getChildren().add(item("Maintenance / Configuration", "M3 6 H21 M3 12 H21 M3 18 H21 M8 3 V9 M16 9 V15 M10 15 V21", () -> app.show(new MaintenancePage(app).view(), "Maintenance")));
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
         Button logout = item("Logout", "M10 3 H3 V21 H10 M8 12 H22 M17 7 L22 12 L17 17", () -> {
@@ -107,6 +107,8 @@ public final class AppSidebar {
         scrim.setOpacity(0);
         animate(0, 1, 210, null);
     }
+
+    private boolean allowed(String area){return app.db().canOpen(app.user(),area);}
 
     private Label section(String text) {
         Label label = new Label(text);
@@ -131,7 +133,7 @@ public final class AppSidebar {
         return switch (currentPage) {
             case "Tables", "Sales", "Receipt" -> "Sales";
             case "Products", "Categories", "Add-ons", "Inventory", "Stock" -> "Stock";
-            case "Settings", "Maintenance / Configuration" -> "Maintenance / Configuration";
+            case "Maintenance", "Maintenance / Configuration" -> "Maintenance / Configuration";
             default -> currentPage.startsWith("Customize ") ? "Sales" : currentPage;
         };
     }

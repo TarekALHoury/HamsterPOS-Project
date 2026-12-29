@@ -186,13 +186,16 @@ public class EditSalesPage {
         choice.initOwner(host.getScene().getWindow());choice.getDialogPane().getStylesheets().setAll(host.getScene().getStylesheets());
         ComboBox<String> method=new ComboBox<>();method.getItems().addAll("Original methods","Cash","Card");method.setPromptText("Choose payout method");
         ComboBox<String> stock=new ComboBox<>();stock.getItems().addAll("Return items to stock","Do not restock");stock.setPromptText("Choose stock disposition");
-        choice.getDialogPane().setContent(new VBox(12,new Label("Return the full payment using:"),method,new Label("Inventory:"),stock));
+        ComboBox<String> reason=new ComboBox<>();reason.setId("cancel-reason");reason.getItems().addAll(new MaintenanceStore(app.db()).reasons().stream().map(MaintenanceStore.Reason::text).toList());reason.setPromptText("Choose a reason");
+        VBox fields=new VBox(12,new Label("Return the full payment using:"),method,new Label("Inventory:"),stock);
+        if(!reason.getItems().isEmpty())fields.getChildren().addAll(new Label("Reason:"),reason);
+        choice.getDialogPane().setContent(fields);
         choice.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL,ButtonType.OK);
-        choice.getDialogPane().lookupButton(ButtonType.OK).disableProperty().bind(method.valueProperty().isNull().or(stock.valueProperty().isNull()));
+        choice.getDialogPane().lookupButton(ButtonType.OK).disableProperty().bind(method.valueProperty().isNull().or(stock.valueProperty().isNull()).or(reason.valueProperty().isNull().and(javafx.beans.binding.Bindings.isNotEmpty(reason.getItems()))));
         if(choice.showAndWait().orElse(ButtonType.CANCEL)!=ButtonType.OK)return;
         ScreenUtil.confirmInApp(refund?"Refund order?":"Void order?",(refund?"Refund order #":"Void order #")+sale.id()+(refund?" in full?":"? The audit record will be preserved."),refund?"Refund":"Void",()->{
             refundButton.setDisable(true);voidButton.setDisable(true);
-            try{new OrderReversalStore(app.db()).reverse(sale.id(),refund,stock.getSelectionModel().getSelectedIndex()==0,method.getValue(),app.user());host.getChildren().remove(overlay);if(externalRefresh!=null)externalRefresh.run();else load();app.db().sales("").stream().filter(s->s.id()==sale.id()).findFirst().ifPresent(s->openReceipt(s,false));}
+            try{new OrderReversalStore(app.db()).reverse(sale.id(),refund,stock.getSelectionModel().getSelectedIndex()==0,method.getValue(),app.user(),Objects.toString(reason.getValue(),""));host.getChildren().remove(overlay);if(externalRefresh!=null)externalRefresh.run();else load();app.db().sales("").stream().filter(s->s.id()==sale.id()).findFirst().ifPresent(s->openReceipt(s,false));}
             catch(Exception ex){refundButton.setDisable(false);voidButton.setDisable(false);ScreenUtil.error(refund?"Refund failed":"Void failed",ex.getMessage());}
         });
     }

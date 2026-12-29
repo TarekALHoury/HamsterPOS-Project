@@ -7,7 +7,8 @@ import java.util.*;
 public final class OrderReversalStore {
     private final Database db;
     public OrderReversalStore(Database db){this.db=db;}
-    public void reverse(int id,boolean refund,boolean restock,String method,Models.User user){
+    public void reverse(int id,boolean refund,boolean restock,String method,Models.User user){reverse(id,refund,restock,method,user,"");}
+    public void reverse(int id,boolean refund,boolean restock,String method,Models.User user,String reason){
         if(!List.of("Original methods","Cash","Card").contains(method))throw new IllegalArgumentException("Choose a payout method.");
         Connection c=db.connection();
         try{
@@ -25,11 +26,11 @@ public final class OrderReversalStore {
                 else {card=payments.stream().filter(p->p.method().equals("CARD")).mapToDouble(p->p.baseAmount().doubleValue()).sum();card=Math.min(total,card);cash=total-card;}
             }
             int register=db.registers().activeId();
-            try(var p=c.prepareStatement("INSERT INTO order_reversals(order_id,kind,register_id,cash,card,restocked,method,created_at) VALUES(?,?,?,?,?,?,?,?)")){
-                p.setInt(1,id);p.setString(2,refund?"REFUND":"VOID");p.setInt(3,register);p.setDouble(4,cash);p.setDouble(5,card);p.setBoolean(6,restock);p.setString(7,method);p.setString(8,java.time.LocalDateTime.now().withNano(0).toString());p.executeUpdate();
+            try(var p=c.prepareStatement("INSERT INTO order_reversals(order_id,kind,register_id,cash,card,restocked,method,created_at,reason,user_id) VALUES(?,?,?,?,?,?,?,?,?,?)")){
+                p.setInt(1,id);p.setString(2,refund?"REFUND":"VOID");p.setInt(3,register);p.setDouble(4,cash);p.setDouble(5,card);p.setBoolean(6,restock);p.setString(7,method);p.setString(8,java.time.LocalDateTime.now().withNano(0).toString());p.setString(9,reason);p.setInt(10,user.id());p.executeUpdate();
             }
             if(refund)try(var p=c.prepareStatement("INSERT INTO refunds(order_id,amount,created_at,reason,register_id,user_id) VALUES(?,?,datetime('now','localtime'),?,?,?)")){
-                p.setInt(1,id);p.setDouble(2,total);p.setString(3,"Full refund · "+method+" · "+(restock?"Restocked":"No restock"));p.setInt(4,register);p.setInt(5,user.id());p.executeUpdate();
+                p.setInt(1,id);p.setDouble(2,total);p.setString(3,"Full refund · "+method+" · "+(restock?"Restocked":"No restock")+(reason.isBlank()?"":" · "+reason));p.setInt(4,register);p.setInt(5,user.id());p.executeUpdate();
             }
             if(restock)for(var line:db.ticketCart(id))if(line.product().trackStock()){
                 try(var p=c.prepareStatement("UPDATE products SET stock=stock+? WHERE id=?")){p.setInt(1,line.quantity());p.setInt(2,line.product().id());p.executeUpdate();}
