@@ -97,12 +97,16 @@ public final class ScreenUtil {
     public static void styleDialog(Dialog<?> dialog){
         DialogPane pane=dialog.getDialogPane();pane.getStylesheets().add(ScreenUtil.class.getResource("/style.css").toExternalForm());
         pane.getStyleClass().add("hamster-dialog");
+        dialog.setTitle("");
         for(javafx.stage.Window window:javafx.stage.Window.getWindows())if(window.isShowing()&&window.getScene()!=null){
             if(window.getScene().getStylesheets().stream().anyMatch(url->url.endsWith("dark.css")))
                 pane.getStylesheets().add(ScreenUtil.class.getResource("/dark.css").toExternalForm());
             break;
         }
         dialog.addEventHandler(DialogEvent.DIALOG_SHOWING,event->{
+            if(pane.getScene()!=null&&pane.getScene().getWindow() instanceof javafx.stage.Stage stage){
+                stage.initStyle(javafx.stage.StageStyle.UNDECORATED);
+            }
             if(pane.getProperties().putIfAbsent("hamster-header",true)==null){
                 Label brand=new Label("HAMSTER");brand.getStyleClass().add("popup-brand");
                 String heading=pane.getHeaderText();
@@ -115,9 +119,13 @@ public final class ScreenUtil {
             }
             for(ButtonType type:pane.getButtonTypes()){
                 Node button=pane.lookupButton(type);
+                button.setMinWidth(220);
+                button.setPrefWidth(220);
                 boolean secondary=type.getButtonData().isCancelButton();
                 button.getStyleClass().add(secondary?"popup-secondary":destructive(type.getText()+" "+dialog.getTitle())?"popup-danger":"popup-primary");
             }
+            Node buttonBar=pane.lookup(".button-bar");
+            if(buttonBar instanceof ButtonBar bar)bar.setAlignment(Pos.CENTER);
         });
     }
     public static <T> Dialog<T> styledDialog(){Dialog<T> dialog=new Dialog<>();styleDialog(dialog);return dialog;}

@@ -173,6 +173,7 @@
 .popup-title { -fx-text-fill: #18191b; -fx-font-size: 27; -fx-font-weight: bold; -fx-alignment: center; }
 .popup-message, .hamster-dialog > .content.label { -fx-text-fill: #606470; -fx-font-size: 18; -fx-text-alignment: center; -fx-alignment: center; }
 .hamster-dialog > .header-panel { -fx-background-color: transparent; -fx-padding: 12 12 24 12; }
+.hamster-dialog > .button-bar { -fx-alignment: center; -fx-padding: 18 0 0 0; }
 .popup-secondary, .popup-primary, .popup-danger { -fx-min-height: 58; -fx-background-radius: 12; -fx-border-radius: 12; -fx-font-size: 20; -fx-font-weight: bold; -fx-padding: 12 24; }
 .popup-secondary { -fx-background-color: white; -fx-text-fill: #18191b; -fx-border-color: #b4b4b4; }
 .popup-primary { -fx-background-color: #9229ef; -fx-text-fill: white; -fx-border-color: #7020b0; }
