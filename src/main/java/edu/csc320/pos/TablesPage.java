@@ -58,9 +58,10 @@ public class TablesPage {
         var spots=FloorLayout.arrange(layout,java.util.Map.of());
         java.util.Map<Integer,DiningTable> current=new java.util.HashMap<>();app.db().tables(selectedFloor).forEach(t->current.put(t.id(),t));
         double right=0,bottom=0;
+        var sent=app.db().sentTableIds();
         for(var placed:layout){
             var spot=spots.get(placed.id());
-            VBox card=card(current.get(placed.id()));card.relocate(spot.x(),spot.y());
+            VBox card=card(current.get(placed.id()),sent.contains(placed.id()));card.relocate(spot.x(),spot.y());
             addTableHoverAnimation(card);plan.getChildren().add(card);
             right=Math.max(right,spot.x()+FloorLayout.WIDTH);bottom=Math.max(bottom,spot.y()+FloorLayout.HEIGHT);
         }
@@ -68,13 +69,14 @@ public class TablesPage {
     }
 
     /** The table card used here and in the floor plan editor. */
-    static VBox card(DiningTable table){
+    static VBox card(DiningTable table,boolean sent){
         Label name=new Label(table.name());name.getStyleClass().add("table-name");
         Label seats=new Label(table.seats()+" seats");seats.setGraphic(icon("M16 7 A4 4 0 1 0 8 7 A4 4 0 1 0 16 7 M4 22 V20 C4 12 20 12 20 20 V22",table.occupied()?Color.WHITE:Color.web("#333333")));seats.setGraphicTextGap(7);
         Label state=new Label(table.occupied()?"Open order #"+table.openOrderId():"Available");
         VBox card=new VBox(9,name,seats,state);card.setAlignment(Pos.CENTER);card.setUserData(table);
         card.setMinSize(FloorLayout.WIDTH,FloorLayout.HEIGHT);card.setPrefSize(FloorLayout.WIDTH,FloorLayout.HEIGHT);card.setMaxSize(FloorLayout.WIDTH,FloorLayout.HEIGHT);card.resize(FloorLayout.WIDTH,FloorLayout.HEIGHT);
         card.getStyleClass().addAll("table-card",table.occupied()?"table-card-occupied":"table-card-available");
+        if(sent)card.getStyleClass().add("table-card-sent");
         return card;
     }
 
@@ -92,7 +94,7 @@ public class TablesPage {
         Timeline press=new Timeline(new KeyFrame(Duration.millis(55),new KeyValue(card.scaleXProperty(),.97,Interpolator.EASE_BOTH),new KeyValue(card.scaleYProperty(),.97,Interpolator.EASE_BOTH)));
         Timeline release=new Timeline(new KeyFrame(Duration.millis(55),new KeyValue(card.scaleXProperty(),1,Interpolator.EASE_BOTH),new KeyValue(card.scaleYProperty(),1,Interpolator.EASE_BOTH)));
         release.setOnFinished(done->{DiningTable table=(DiningTable)card.getUserData();app.startOrder(table);app.showSales();});
-        card.setOnMouseEntered(e->{if(opening.get())return;hoverOut.stop();hoverIn.playFromStart();card.setStyle("-fx-border-color:"+(occupied?"#86e495":"#9b24f5")+";-fx-border-width:2;");});
+        card.setOnMouseEntered(e->{if(opening.get())return;hoverOut.stop();hoverIn.playFromStart();card.setStyle("-fx-border-color:"+(card.getStyleClass().contains("table-card-sent")?"#f08a8a":occupied?"#86e495":"#9b24f5")+";-fx-border-width:2;");});
         card.setOnMouseExited(e->{if(opening.get())return;hoverIn.stop();hoverOut.playFromStart();card.setStyle("");});
         card.setOnMousePressed(e->{if(e.getButton()!=MouseButton.PRIMARY||opening.get())return;opening.set(true);hoverIn.stop();hoverOut.stop();card.getStyleClass().add("table-card-selected");card.setStyle("-fx-border-color:#6f0fb4;-fx-border-width:2;");press.playFromStart();});
         card.setOnMouseReleased(e->{if(e.getButton()!=MouseButton.PRIMARY||!opening.get())return;press.stop();release.playFromStart();});

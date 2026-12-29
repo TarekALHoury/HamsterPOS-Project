@@ -14,6 +14,7 @@ public final class FloorPlanPage {
     private final MaintenancePage owner;
     private final Map<Integer,FloorLayout.Spot> moved=new HashMap<>();
     private final Map<Integer,Integer> openOrders=new HashMap<>();
+    private Set<Integer> sent=Set.of();
     private final FlowPane floorBar=new FlowPane(8,8);
     private final Pane canvas=new Pane();
     private final Button save=ScreenUtil.primary("Save layout"),cancel=new Button("Cancel"),edit=new Button("Edit table"),
@@ -55,7 +56,7 @@ public final class FloorPlanPage {
         }
         Button addFloor=new Button("+ Add floor");addFloor.setId("floor-add");addFloor.getStyleClass().add("floor-button");addFloor.setOnAction(e->floorForm(null));
         floorBar.getChildren().add(addFloor);
-        openOrders.clear();app.db().tables("").forEach(t->openOrders.put(t.id(),t.openOrderId()));
+        sent=app.db().sentTableIds();openOrders.clear();app.db().tables("").forEach(t->openOrders.put(t.id(),t.openOrderId()));
         tables=store.tables().stream().filter(t->t.floor().equals(floor)).toList();
         spots=FloorLayout.arrange(tables,moved);
         // Give new tables a lasting position so they do not shift when others are moved.
@@ -84,7 +85,7 @@ public final class FloorPlanPage {
     }
 
     private VBox card(MaintenanceStore.Table table){
-        VBox card=TablesPage.card(new Models.DiningTable(table.id(),table.floor(),table.name(),table.seats(),table.occupied(),openOrders.get(table.id())));
+        VBox card=TablesPage.card(new Models.DiningTable(table.id(),table.floor(),table.name(),table.seats(),table.occupied(),openOrders.get(table.id())),sent.contains(table.id()));
         card.getStyleClass().add("floor-table");card.setId("floor-table-"+table.id());
         double w=FloorLayout.WIDTH,h=FloorLayout.HEIGHT;
         var spot=spots.get(table.id());card.relocate(spot.x(),spot.y());

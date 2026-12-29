@@ -70,6 +70,7 @@ public class Database implements AutoCloseable {
             addColumnIfMissing("orders","payment_amount","REAL");
             addColumnIfMissing("orders","change_amount","REAL");
             addColumnIfMissing("order_items","discount","REAL NOT NULL DEFAULT 0");
+            addColumnIfMissing("orders","sent_items","TEXT");
             addColumnIfMissing("order_items","unit_cost","REAL");
             addColumnIfMissing("products","max_stock","INTEGER");
             addColumnIfMissing("products","oversell","TEXT NOT NULL DEFAULT 'DEFAULT'");
@@ -230,6 +231,31 @@ public class Database implements AutoCloseable {
         try(Statement s=connection.createStatement();ResultSet r=s.executeQuery("SELECT o.id,o.created_at,(SELECT COALESCE(SUM(quantity),0) FROM order_items WHERE order_id=o.id),o.total,COALESCE(c.name,'') FROM orders o LEFT JOIN customers c ON c.id=o.customer_id WHERE o.status='OPEN' AND o.table_id IS NULL ORDER BY o.id")){
             while(r.next())out.add(new HeldSale(r.getInt(1),r.getString(2),r.getInt(3),r.getDouble(4),r.getString(5)));
             return out;
+        }catch(SQLException e){throw failure(e);}
+    }
+    /** Remembers what was in the order when SEND was pressed. */
+    public void markSent(int orderId){
+        StringBuilder sent=new StringBuilder();
+        lineQuantities(orderId).forEach((line,quantity)->sent.append(quantity).append('\t').append(line).append('\n'));
+        execute("UPDATE orders SET sent_items=? WHERE id=?",sent.toString(),orderId);
+    }
+    /** Open tables with nothing added since their last SEND. */
+    public Set<Integer> sentTableIds(){
+        Set<Integer> tables=new HashSet<>();
+        try(Statement s=connection.createStatement();ResultSet r=s.executeQuery("SELECT table_id,id,sent_items FROM orders WHERE status='OPEN' AND table_id IS NOT NULL AND sent_items IS NOT NULL")){
+            while(r.next()){
+                Map<String,Integer> sent=new HashMap<>();
+                for(String row:r.getString(3).split("\n")){String[] part=row.split("\t",2);if(part.length==2)sent.put(part[1],Integer.parseInt(part[0]));}
+                if(lineQuantities(r.getInt(2)).entrySet().stream().allMatch(e->e.getValue()<=sent.getOrDefault(e.getKey(),0)))tables.add(r.getInt(1));
+            }
+            return tables;
+        }catch(SQLException e){throw failure(e);}
+    }
+    private Map<String,Integer> lineQuantities(int orderId){
+        Map<String,Integer> lines=new HashMap<>();
+        try(PreparedStatement p=connection.prepareStatement("SELECT product_id,COALESCE(options,''),quantity FROM order_items WHERE order_id=?")){
+            p.setInt(1,orderId);try(ResultSet r=p.executeQuery()){while(r.next())lines.merge(r.getInt(1)+"|"+r.getString(2).replaceAll("[\t\n]"," "),r.getInt(3),Integer::sum);}
+            return lines;
         }catch(SQLException e){throw failure(e);}
     }
     public OrderState loadOrderState(int orderId){try(PreparedStatement p=connection.prepareStatement("SELECT o.discount,c.id,c.name,c.phone FROM orders o LEFT JOIN customers c ON c.id=o.customer_id WHERE o.id=?")){p.setInt(1,orderId);try(ResultSet r=p.executeQuery()){if(!r.next())return new OrderState(0,null);Customer c=r.getObject(2)==null?null:new Customer(r.getInt(2),r.getString(3),r.getString(4));return new OrderState(r.getDouble(1),c);}}catch(Exception e){throw failure(e);}}

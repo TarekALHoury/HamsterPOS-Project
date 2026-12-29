@@ -570,3 +570,6 @@
 .settings-badge { -fx-background-color: #f1e8fb; -fx-background-radius: 10; -fx-min-width: 40; -fx-min-height: 40; -fx-max-width: 40; -fx-max-height: 40; }
 .settings-example { -fx-background-color: #f4eefb; -fx-background-radius: 8; -fx-padding: 9 12; -fx-text-fill: #6a1b9a; -fx-max-width: 1000; }
 .held-row { -fx-background-color: white; -fx-background-radius: 10; -fx-border-color: #e2dce9; -fx-border-radius: 10; -fx-padding: 10 14; }
+.table-card.table-card-sent { -fx-background-color: #d12a2a; -fx-border-color: #d12a2a; }
+.table-card.table-card-sent.table-card-selected { -fx-background-color: #9b24f5; -fx-border-color: #6f0fb4; }
+.floor-table.floor-table-selected.table-card-sent { -fx-border-color: #9b24f5; }
