@@ -4,27 +4,21 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
-import javafx.scene.chart.*;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.function.Function;
 
-/** Profit report: summary boxes, then a product table or chart for the chosen dates. */
+/** Profit report: summary boxes, then a product table for the chosen dates. */
 public final class SalesProfitPage {
     private final AppState app;
     private final SalesProfitStore store;
     private final TableView<SalesProfitStore.Row> table=new TableView<>();
     private final GridPane cards=new GridPane();
-    private final BarChart<String,Number> chart;
     private final Label range=new Label();
 
-    public SalesProfitPage(AppState app){
-        this.app=app;store=new SalesProfitStore(app.db());
-        NumberAxis y=new NumberAxis();y.setLabel(app.currencySettings().usdEnabled()?"USD":"LBP");
-        chart=new BarChart<>(new CategoryAxis(),y);chart.setLegendVisible(false);chart.setAnimated(false);chart.setTitle("Actual profit by product");
-    }
+    public SalesProfitPage(AppState app){this.app=app;store=new SalesProfitStore(app.db());}
 
     public Parent view(){
         range.getStyleClass().add("dashboard-muted");
@@ -36,24 +30,12 @@ public final class SalesProfitPage {
         for(int i=0;i<4;i++){ColumnConstraints column=new ColumnConstraints();column.setPercentWidth(25);cards.getColumnConstraints().add(column);}
 
         buildTable();
-        StackPane content=new StackPane(table,chart);content.setMinHeight(320);chart.setVisible(false);
-        ToggleGroup views=new ToggleGroup();
-        ToggleButton data=viewButton("Data table",views),graph=viewButton("Chart view",views);data.setSelected(true);
-        views.selectedToggleProperty().addListener((o,old,now)->{
-            if(now==null){old.setSelected(true);return;}
-            table.setVisible(now==data);chart.setVisible(now==graph);
-        });
-        HBox switcher=new HBox(data,graph);
+        table.setMinHeight(240);
 
-        VBox body=new VBox(10,top,cards,switcher,content);body.setPadding(new Insets(10,18,18,18));VBox.setVgrow(content,Priority.ALWAYS);
+        VBox body=new VBox(10,top,cards,table);body.setPadding(new Insets(10,18,18,18));VBox.setVgrow(table,Priority.ALWAYS);
         refresh(today);
         ScrollPane page=new ScrollPane(body);page.setFitToWidth(true);page.setFitToHeight(true);page.getStyleClass().add("history-scroll");
         return page;
-    }
-
-    private ToggleButton viewButton(String text,ToggleGroup group){
-        ToggleButton button=new ToggleButton(text);button.setToggleGroup(group);button.getStyleClass().add("profit-view");
-        button.setMaxWidth(Double.MAX_VALUE);HBox.setHgrow(button,Priority.ALWAYS);return button;
     }
 
     private void buildTable(){
@@ -97,10 +79,6 @@ public final class SalesProfitPage {
         card(5,"Actual profit",money(total.actualProfit()),"Actual sales − COGS",total.actualProfit()<0?"profit-loss":"profit-gain");
         card(6,"Margin",percent(total.margin()),"Actual profit ÷ actual sales",total.actualProfit()<0?"profit-loss":"profit-gain");
         card(7,"Units sold",String.valueOf(total.units()),"Across all products",null);
-
-        XYChart.Series<String,Number> series=new XYChart.Series<>();
-        for(var row:rows){double profit=row.actualProfit();series.getData().add(new XYChart.Data<>(row.name()+(row.barcode().isBlank()?"":" · "+row.barcode()),app.currencySettings().usdEnabled()?profit:profit*app.currencySettings().usdToLbp()));}
-        chart.getData().clear();chart.getData().add(series);
     }
     private void card(int index,String title,String value,String note,String valueStyle){
         Label heading=new Label(title),amount=new Label(value),detail=new Label(note);

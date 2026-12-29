@@ -552,5 +552,3 @@
 .profit-card .profit-gain { -fx-text-fill: #2e9b47; }
 .profit-card .profit-loss { -fx-text-fill: #d12a2a; }
 .profit-note { -fx-font-size: 11px; -fx-text-fill: #77717f; }
-.profit-view { -fx-background-color: white; -fx-background-radius: 0; -fx-border-color: #e2dce9; -fx-border-width: 0 0 2 0; -fx-padding: 9; -fx-cursor: hand; }
-.profit-view:selected { -fx-background-color: #f4eefb; -fx-border-color: #6a1b9a; -fx-text-fill: #6a1b9a; }
