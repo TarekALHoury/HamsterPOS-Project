@@ -115,8 +115,15 @@
 .login-title { -fx-font-size: 34px; -fx-font-weight: 900; }
 .login-subtitle { -fx-font-size: 17px; -fx-text-fill: #656573; }
 .pin-indicator { -fx-font-size: 22px; -fx-font-weight: 800; -fx-text-fill: #7114ba; -fx-alignment: center; -fx-min-height: 32; -fx-pref-height: 32; }
-.key-circle { -fx-min-width: 104; -fx-min-height: 104; -fx-max-width: 104; -fx-max-height: 104; -fx-background-radius: 60; -fx-border-radius: 60; -fx-background-color: linear-gradient(to bottom right, #b26bff, #8d21f4); -fx-border-color: #441178; -fx-border-width: 1.5; -fx-text-fill: white; -fx-font-size: 31px; -fx-font-weight: 800; -fx-effect: dropshadow(gaussian, rgba(25,10,40,.35), 7, 0, 0, 4); }
-.confirm-key { -fx-background-color: #dfff4f; -fx-text-fill: #17121d; -fx-border-color: #829a1e; }
+.key-circle { -fx-min-width: 104; -fx-min-height: 104; -fx-max-width: 104; -fx-max-height: 104; -fx-background-radius: 60; -fx-border-radius: 60; -fx-background-color: linear-gradient(to bottom, #a95cfa, #7d1fd6); -fx-border-color: rgba(255,255,255,.28); -fx-border-width: 2; -fx-border-insets: 3; -fx-text-fill: white; -fx-font-size: 30px; -fx-font-weight: 700; -fx-effect: dropshadow(gaussian, rgba(125,31,214,.32), 16, 0, 0, 6); }
+.key-circle:hover { -fx-background-color: linear-gradient(to bottom, #b772ff, #8a2be6); -fx-effect: dropshadow(gaussian, rgba(125,31,214,.48), 22, 0, 0, 8); }
+.key-circle:pressed { -fx-background-color: #6a17b8; -fx-effect: dropshadow(gaussian, rgba(125,31,214,.30), 8, 0, 0, 2); }
+.delete-key { -fx-background-color: white; -fx-border-color: #e3d3f7; -fx-text-fill: #7d1fd6; -fx-effect: dropshadow(gaussian, rgba(40,20,60,.14), 14, 0, 0, 5); }
+.delete-key:hover { -fx-background-color: #f6eefe; -fx-effect: dropshadow(gaussian, rgba(40,20,60,.22), 18, 0, 0, 7); }
+.delete-key:pressed { -fx-background-color: #eadbfc; }
+.confirm-key { -fx-background-color: linear-gradient(to bottom, #e9ff6e, #cdf22f); -fx-border-color: rgba(255,255,255,.65); -fx-text-fill: #1d1726; -fx-effect: dropshadow(gaussian, rgba(150,180,20,.38), 16, 0, 0, 6); }
+.confirm-key:hover { -fx-background-color: linear-gradient(to bottom, #f0ff8e, #d8fb45); -fx-effect: dropshadow(gaussian, rgba(150,180,20,.55), 22, 0, 0, 8); }
+.confirm-key:pressed { -fx-background-color: #bcdf22; }
 .error-label { -fx-text-fill: #c52d42; }
 .hint { -fx-text-fill: #777583; -fx-font-size: 12px; }
 .status-available { -fx-text-fill: #168159; -fx-font-weight: 700; }
