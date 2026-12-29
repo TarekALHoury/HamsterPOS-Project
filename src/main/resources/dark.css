@@ -79,3 +79,5 @@
 .transactions-details { -fx-background-color: #302639; -fx-border-color: transparent transparent #493b55 transparent; }
 .dashboard .chart-horizontal-grid-lines { -fx-stroke: #493b55; }
 .dashboard .axis { -fx-tick-label-fill: #d5c9df; }
+.customization-dialog .choice-card, .customization-dialog .setting-row { -fx-background-color: #302b38; -fx-border-color: #51465e; }
+.customization-dialog .choice-card:selected { -fx-background-color: #3d2c50; -fx-border-color: #af72e6; }
