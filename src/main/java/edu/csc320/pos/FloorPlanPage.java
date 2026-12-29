@@ -104,7 +104,7 @@ public final class FloorPlanPage {
     }
 
     private void load() {
-        List<String> floors = app.db().floors();
+        List<String> floors = app.db().tableData().floors();
         if (floor == null || !floors.contains(floor))
             floor = floors.isEmpty() ? null : floors.getFirst();
         ToggleGroup group = new ToggleGroup();
@@ -127,9 +127,9 @@ public final class FloorPlanPage {
         addFloor.getStyleClass().add("floor-button");
         addFloor.setOnAction(e -> floorForm(null));
         floorBar.getChildren().add(addFloor);
-        sent = app.db().sentTableIds();
+        sent = app.db().orderData().sentTableIds();
         openOrders.clear();
-        app.db().tables("").forEach(t -> openOrders.put(t.id(), t.openOrderId()));
+        app.db().tableData().tables("").forEach(t -> openOrders.put(t.id(), t.openOrderId()));
         tables = store.tables().stream().filter(t -> t.floor().equals(floor)).toList();
         spots = FloorLayout.arrange(tables, moved);
         // Give new tables a lasting position so they do not shift when others are moved.
@@ -307,7 +307,7 @@ public final class FloorPlanPage {
         TextField name = new TextField(table == null ? "Table " + nextNumber() : table.name()),
                 seats = new TextField(table == null ? "4" : String.valueOf(table.seats()));
         ComboBox<String> where = new ComboBox<>();
-        where.getItems().setAll(app.db().floors());
+        where.getItems().setAll(app.db().tableData().floors());
         where.setValue(table == null ? floor : table.floor());
         owner.form(
                 table == null ? "Add table" : "Edit table",

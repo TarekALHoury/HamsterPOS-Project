@@ -38,11 +38,11 @@ public class UiSnapshot {
             database.initialize();
             AppState app = new AppState(stage, database);
             verifyLogin(stage, app);
-            app.setUser(database.authenticate("1234"));
+            app.setUser(database.userData().authenticate("1234"));
             app.startOrder(null);
-            database.saveSetting("currency_usd_enabled", "true");
-            database.saveSetting("currency_lbp_enabled", "true");
-            app.cart().add(new CartItem(database.products(true).get(0), 1, java.util.List.of()));
+            database.settings().saveSetting("currency_usd_enabled", "true");
+            database.settings().saveSetting("currency_lbp_enabled", "true");
+            app.cart().add(new CartItem(database.productData().products(true).get(0), 1, java.util.List.of()));
             render(stage, app, 1440, 900, "target/sales-1440x900.png");
             render(stage, app, 1280, 800, "target/sales-receipt-redesign.png");
             render(stage, app, 1280, 800, "target/sales-1280x800.png");
@@ -57,7 +57,7 @@ public class UiSnapshot {
             render(stage, app, 1280, 800, "target/sales-1280x800.png");
             captureMenu(stage, "target/sales-menu-contrast.png");
             verifyDrawerNavigation(stage, app);
-            app.setUser(database.authenticate("1234"));
+            app.setUser(database.userData().authenticate("1234"));
             app.startOrder(null);
             app.showSales();
             verifyInteractions(stage, app);

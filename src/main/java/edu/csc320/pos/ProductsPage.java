@@ -41,7 +41,7 @@ public class ProductsPage {
     }
 
     public Parent view() {
-        category.setItems(FXCollections.observableArrayList(app.db().categories(true)));
+        category.setItems(FXCollections.observableArrayList(app.db().categoryData().categories(true)));
         search.setPromptText("Search products or barcode...");
         search.getStyleClass().add("management-search");
         search.textProperty().addListener((o, a, b) -> loadProducts(null));
@@ -161,7 +161,7 @@ public class ProductsPage {
                             "Delete Product",
                             () -> {
                                 try {
-                                    app.db().deleteProduct(target.id());
+                                    app.db().productData().deleteProduct(target.id());
                                     loadProducts(null);
                                     newProduct();
                                     ScreenUtil.info("Deleted", "Product deleted.");
@@ -209,7 +209,7 @@ public class ProductsPage {
     }
 
     private void buildOptionGroups() {
-        for (String group : app.db().addOnGroups()) {
+        for (String group : app.db().addOnData().addOnGroups()) {
             CheckBox check = new CheckBox(group);
             check.getStyleClass().add("option-group-check");
             groupChecks.put(group, check);
@@ -219,7 +219,7 @@ public class ProductsPage {
 
     private void loadProducts(Integer selectId) {
         productList.setItems(
-                FXCollections.observableArrayList(app.db().productDetailsList(search.getText())));
+                FXCollections.observableArrayList(app.db().productData().productDetailsList(search.getText())));
         if (selectId != null)
             productList.getItems().stream()
                     .filter(p -> p.id() == selectId)
@@ -262,14 +262,14 @@ public class ProductsPage {
                 .filter(c -> c.id() == p.categoryId())
                 .findFirst()
                 .ifPresent(category::setValue);
-        Set<String> assigned = app.db().assignedAddOnGroups(p.id());
+        Set<String> assigned = app.db().addOnData().assignedAddOnGroups(p.id());
         groupChecks.forEach((g, c) -> c.setSelected(assigned.contains(g)));
         showPreview(imageFile(p.imagePath()));
     }
 
     private void cancel() {
         if (selectedProduct == null) newProduct();
-        else fillForm(app.db().productDetails(selectedProduct.id()));
+        else fillForm(app.db().productData().productDetails(selectedProduct.id()));
     }
 
     private void chooseImage() {
@@ -359,13 +359,13 @@ public class ProductsPage {
                             stock,
                             active.isSelected(),
                             savedImage);
-            int savedId = app.db().saveProduct(details);
+            int savedId = app.db().productData().saveProduct(details);
             Set<String> selectedGroups = new LinkedHashSet<>();
             groupChecks.forEach(
                     (g, c) -> {
                         if (c.isSelected()) selectedGroups.add(g);
                     });
-            app.db().setProductAddOnGroups(savedId, selectedGroups);
+            app.db().addOnData().setProductAddOnGroups(savedId, selectedGroups);
             loadProducts(savedId);
             ScreenUtil.info("Saved", "Product saved.");
         } catch (Exception e) {

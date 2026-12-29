@@ -16,10 +16,10 @@ public final class SentTableCheck {
             throw new IllegalStateException("Use an empty temporary directory.");
         try (Database db = new Database()) {
             db.initialize();
-            User user = db.authenticate("1234");
-            DiningTable table = db.tables("Main Floor").getFirst();
-            Product product = db.products(true).getFirst();
-            var options = db.addOnsForProduct(product.id());
+            User user = db.userData().authenticate("1234");
+            DiningTable table = db.tableData().tables("Main Floor").getFirst();
+            Product product = db.productData().products(true).getFirst();
+            var options = db.addOnData().addOnsForProduct(product.id());
             var cart =
                     new java.util.ArrayList<>(
                             List.of(
@@ -29,24 +29,24 @@ public final class SentTableCheck {
                                             options.isEmpty()
                                                     ? List.of()
                                                     : List.of(options.getFirst()))));
-            int order = db.saveOpenOrder(user, table, cart, null, 0, null);
-            check(!db.sentTableIds().contains(table.id()), "Not sent yet");
-            db.markSent(order);
-            check(db.sentTableIds().contains(table.id()), "Sent");
+            int order = db.orderData().saveOpenOrder(user, table, cart, null, 0, null);
+            check(!db.orderData().sentTableIds().contains(table.id()), "Not sent yet");
+            db.orderData().markSent(order);
+            check(db.orderData().sentTableIds().contains(table.id()), "Sent");
             // Reopening the table and saving it unchanged must stay sent.
-            db.saveOpenOrder(user, table, db.loadCart(order), order, 0, null);
-            check(db.sentTableIds().contains(table.id()), "Still sent after reopening");
-            var more = db.loadCart(order);
+            db.orderData().saveOpenOrder(user, table, db.orderData().loadCart(order), order, 0, null);
+            check(db.orderData().sentTableIds().contains(table.id()), "Still sent after reopening");
+            var more = db.orderData().loadCart(order);
             more.getFirst().setQuantity(2);
-            db.saveOpenOrder(user, table, more, order, 0, null);
-            check(!db.sentTableIds().contains(table.id()), "Added items are unsent");
+            db.orderData().saveOpenOrder(user, table, more, order, 0, null);
+            check(!db.orderData().sentTableIds().contains(table.id()), "Added items are unsent");
             more.getFirst().setQuantity(1);
-            db.saveOpenOrder(user, table, more, order, 0, null);
+            db.orderData().saveOpenOrder(user, table, more, order, 0, null);
             check(
-                    db.sentTableIds().contains(table.id()),
+                    db.orderData().sentTableIds().contains(table.id()),
                     "Removing the addition leaves only sent items");
-            db.completeSale(user, table, more, order, more.getFirst().total(), 0, null, "CASH");
-            check(db.sentTableIds().isEmpty(), "Paid table is free");
+            db.checkoutData().completeSale(user, table, more, order, more.getFirst().total(), 0, null, "CASH");
+            check(db.orderData().sentTableIds().isEmpty(), "Paid table is free");
         }
         System.out.println("PASS: sent tables");
     }

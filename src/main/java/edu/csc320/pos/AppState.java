@@ -79,8 +79,8 @@ public class AppState {
         orderDiscount = 0;
         customer = null;
         if (currentOrderId != null) {
-            cart.addAll(database.loadCart(currentOrderId));
-            OrderState state = database.loadOrderState(currentOrderId);
+            cart.addAll(database.orderData().loadCart(currentOrderId));
+            OrderState state = database.orderData().loadOrderState(currentOrderId);
             orderDiscount = state.orderDiscount();
             customer = state.customer();
         }
@@ -97,11 +97,11 @@ public class AppState {
     public void persistCurrentTableOrder() {
         if (currentTable == null && currentOrderId == null) return;
         if (cart.isEmpty() && currentOrderId != null) {
-            database.cancelOpenOrder(currentOrderId, currentTable == null ? 0 : currentTable.id());
+            database.orderData().cancelOpenOrder(currentOrderId, currentTable == null ? 0 : currentTable.id());
             currentOrderId = null;
         } else if (!cart.isEmpty())
             currentOrderId =
-                    database.saveOpenOrder(
+                    database.orderData().saveOpenOrder(
                             currentUser,
                             currentTable,
                             cart,
@@ -114,7 +114,7 @@ public class AppState {
     public void holdSale() {
         if (currentTable != null || cart.isEmpty())
             throw new IllegalStateException("There is no fast sale to hold.");
-        database.saveOpenOrder(
+        database.orderData().saveOpenOrder(
                 currentUser,
                 null,
                 cart,
@@ -129,8 +129,8 @@ public class AppState {
         if (!cart.isEmpty()) holdSale();
         else startOrder(null);
         currentOrderId = orderId;
-        cart.addAll(database.loadCart(orderId));
-        OrderState state = database.loadOrderState(orderId);
+        cart.addAll(database.orderData().loadCart(orderId));
+        OrderState state = database.orderData().loadOrderState(orderId);
         orderDiscount = state.orderDiscount();
         customer = state.customer();
     }
@@ -179,20 +179,20 @@ public class AppState {
         cart.clear();
         orderDiscount = 0;
         if (currentTable != null && currentOrderId != null) {
-            database.cancelOpenOrder(currentOrderId, currentTable.id());
+            database.orderData().cancelOpenOrder(currentOrderId, currentTable.id());
             currentOrderId = null;
         } else if (currentOrderId != null) {
-            database.cancelOpenOrder(currentOrderId, 0);
+            database.orderData().cancelOpenOrder(currentOrderId, 0);
             currentOrderId = null;
         }
     }
 
     public CurrencySettings currencySettings() {
-        boolean usd = Boolean.parseBoolean(database.setting("currency_usd_enabled"));
-        boolean lbp = Boolean.parseBoolean(database.setting("currency_lbp_enabled"));
+        boolean usd = Boolean.parseBoolean(database.settings().setting("currency_usd_enabled"));
+        boolean lbp = Boolean.parseBoolean(database.settings().setting("currency_lbp_enabled"));
         double rate;
         try {
-            rate = Double.parseDouble(database.setting("usd_lbp_rate"));
+            rate = Double.parseDouble(database.settings().setting("usd_lbp_rate"));
         } catch (Exception e) {
             rate = 89500;
         }

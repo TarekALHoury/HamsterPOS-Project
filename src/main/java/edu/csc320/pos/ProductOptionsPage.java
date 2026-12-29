@@ -113,7 +113,7 @@ public class ProductOptionsPage {
                     CartItem item = new CartItem(product, 1, selected());
                     app.cart().add(item);
                     try {
-                        app.db().validateStock(app.cart());
+                        app.db().productData().validateStock(app.cart());
                         app.persistCurrentTableOrder();
                         added.run();
                     } catch (Exception ex) {

@@ -21,10 +21,10 @@ public final class SalesProfitCheck {
             throw new IllegalStateException("Use an empty temporary directory.");
         try (Database db = new Database()) {
             db.initialize();
-            User user = db.authenticate("1234");
-            var d = db.productDetailsList("").getFirst();
+            User user = db.userData().authenticate("1234");
+            var d = db.productData().productDetailsList("").getFirst();
             int id =
-                    db.saveProduct(
+                    db.productData().saveProduct(
                             new ProductDetails(
                                     d.id(),
                                     d.categoryId(),
@@ -38,9 +38,9 @@ public final class SalesProfitCheck {
                                     true,
                                     d.imagePath()));
             Product product =
-                    db.products(true).stream().filter(p -> p.id() == id).findFirst().orElseThrow();
+                    db.productData().products(true).stream().filter(p -> p.id() == id).findFirst().orElseThrow();
             // Two units at $10 with $2 off the line and $3 off the order.
-            db.completeSale(
+            db.checkoutData().completeSale(
                     user,
                     null,
                     List.of(new CartItem(product, 2, List.of(), null, 2)),
@@ -63,7 +63,7 @@ public final class SalesProfitCheck {
                             && near(row.expectedProfit(), 12)
                             && near(row.actualProfit(), 7),
                     "Profit");
-            db.saveProduct(
+            db.productData().saveProduct(
                     new ProductDetails(
                             id,
                             d.categoryId(),

@@ -40,16 +40,16 @@ public class PaymentCheck {
         Database db = new Database();
         db.initialize();
         AppState app = new AppState(new Stage(), db);
-        app.setUser(db.authenticate("1234"));
+        app.setUser(db.userData().authenticate("1234"));
         try (Connection sql = DriverManager.getConnection("jdbc:sqlite:data/restaurant-pos.db")) {
             for (int mode = 0; mode < 3; mode++) {
                 boolean usd = mode != 1, lbp = mode != 0;
-                db.saveSetting("currency_usd_enabled", String.valueOf(usd));
-                db.saveSetting("currency_lbp_enabled", String.valueOf(lbp));
-                db.saveSetting("usd_lbp_rate", "90000");
+                db.settings().saveSetting("currency_usd_enabled", String.valueOf(usd));
+                db.settings().saveSetting("currency_lbp_enabled", String.valueOf(lbp));
+                db.settings().saveSetting("usd_lbp_rate", "90000");
                 for (int scenario = 0; scenario < 3; scenario++) {
-                    app.startOrder(db.tables("Main Floor").get(0));
-                    Product p = db.products(true).get(0);
+                    app.startOrder(db.tableData().tables("Main Floor").get(0));
+                    Product p = db.productData().products(true).get(0);
                     CartItem item = new CartItem(p, 1, List.of());
                     app.cart().add(item);
                     app.setOrderDiscount(1);
@@ -147,13 +147,13 @@ public class PaymentCheck {
                         require(r.getDouble("discount") == 1, "Lost discount");
                     }
                     require(
-                            db.salePayments(order).size()
+                            db.checkoutData().salePayments(order).size()
                                     == (scenario == 2 || mode == 2 && scenario == 0 ? 2 : 1),
                             "Payment records missing");
-                    require(!db.tables("Main Floor").get(0).occupied(), "Table not released");
+                    require(!db.tableData().tables("Main Floor").get(0).occupied(), "Table not released");
                     boolean duplicate = false;
                     try {
-                        db.completeSale(
+                        db.checkoutData().completeSale(
                                 app.user(), null, List.of(item), order, due, 1, null, "CARD");
                     } catch (IllegalStateException expected) {
                         duplicate = true;
@@ -162,19 +162,19 @@ public class PaymentCheck {
                 }
             }
         }
-        Product cardProduct = db.products(true).get(0);
+        Product cardProduct = db.productData().products(true).get(0);
         CartItem cardItem = new CartItem(cardProduct, 1, List.of());
         java.math.BigDecimal cardAmount =
                 java.math.BigDecimal.valueOf(cardItem.total())
                         .setScale(2, java.math.RoundingMode.HALF_UP);
         int cardOrder =
-                db.completeSale(
+                db.checkoutData().completeSale(
                         app.user(),
                         null,
                         List.of(cardItem),
                         null,
                         List.of(
-                                new Database.SalePayment(
+                                new CheckoutData.SalePayment(
                                         "CARD",
                                         "USD",
                                         cardAmount,
@@ -183,12 +183,12 @@ public class PaymentCheck {
                         0,
                         null);
         require(
-                db.salePayments(cardOrder).get(0).method().equals("CARD"),
+                db.checkoutData().salePayments(cardOrder).get(0).method().equals("CARD"),
                 "Card-only payment missing");
         Database reopened = new Database();
         reopened.initialize();
         require(
-                reopened.salePayments(cardOrder).size() == 1,
+                reopened.checkoutData().salePayments(cardOrder).size() == 1,
                 "Reopened card sale lost payment records");
         try (Connection sql = DriverManager.getConnection("jdbc:sqlite:data/restaurant-pos.db");
                 ResultSet r =
@@ -197,7 +197,7 @@ public class PaymentCheck {
                                         "SELECT id FROM orders WHERE payment_method='MIXED' ORDER"
                                             + " BY id DESC LIMIT 1")) {
             require(r.next(), "Mixed sale missing");
-            List<Database.SalePayment> saved = reopened.salePayments(r.getInt(1));
+            List<CheckoutData.SalePayment> saved = reopened.checkoutData().salePayments(r.getInt(1));
             require(saved.size() == 2, "Reopened mixed sale lost payment entries");
             require(
                     saved.stream()
@@ -212,7 +212,7 @@ public class PaymentCheck {
         }
         reopened.close();
         try (Connection sql = DriverManager.getConnection("jdbc:sqlite:data/restaurant-pos.db")) {
-            int product = db.products(true).get(0).id();
+            int product = db.productData().products(true).get(0).id();
             sql.createStatement()
                     .executeUpdate("UPDATE products SET stock=0,track_stock=1 WHERE id=" + product);
             app.startOrder(null);

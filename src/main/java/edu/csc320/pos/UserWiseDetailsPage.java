@@ -108,7 +108,7 @@ public class UserWiseDetailsPage {
         double salesTotal = 0, refunds = 0;
         int salesCount = 0;
         Map<Integer, SaleSummary> summaries = new HashMap<>();
-        for (SaleSummary sale : app.db().sales("")) summaries.put(sale.id(), sale);
+        for (SaleSummary sale : app.db().historyData().sales("")) summaries.put(sale.id(), sale);
         String salesSql =
                 "SELECT o.id,o.total FROM orders o WHERE o.register_id=? AND (?=0 OR o.user_id=?)"
                     + " ORDER BY o.completed_at DESC,o.id DESC";

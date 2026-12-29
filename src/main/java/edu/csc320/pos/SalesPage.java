@@ -35,7 +35,7 @@ public class SalesPage {
         search.getStyleClass().add("sales-search");
         search.textProperty().addListener((o, a, b) -> loadProducts());
         categoryBar.getChildren().add(categoryButton("ALL ITEMS", 0));
-        for (Category c : app.db().categories(true))
+        for (Category c : app.db().categoryData().categories(true))
             categoryBar.getChildren().add(categoryButton(c.name().toUpperCase(), c.id()));
         categoryBar.setAlignment(Pos.CENTER);
         categoryBar.getChildren().forEach(n -> HBox.setHgrow(n, Priority.ALWAYS));
@@ -123,8 +123,8 @@ public class SalesPage {
         return button;
     }
 
-    private List<Database.HeldSale> held() {
-        return app.db().heldSales().stream()
+    private List<OrderData.HeldSale> held() {
+        return app.db().orderData().heldSales().stream()
                 .filter(h -> app.orderId() == null || h.id() != app.orderId())
                 .toList();
     }
@@ -217,7 +217,7 @@ public class SalesPage {
                                     "Sale #" + sale.id() + " will be discarded.",
                                     "Delete",
                                     () -> {
-                                        app.db().cancelOpenOrder(sale.id(), 0);
+                                        app.db().orderData().cancelOpenOrder(sale.id(), 0);
                                         refreshRetrieve();
                                         if (held().isEmpty())
                                             productArea.setCenter(catalogProducts);
@@ -351,7 +351,7 @@ public class SalesPage {
         products.getChildren().clear();
         for (Product p :
                 app.db()
-                        .productsByCategory(
+                        .productData().productsByCategory(
                                 categoryId, search.getText() == null ? "" : search.getText())) {
             StackPane visual = productVisual(p);
             Label name = new Label(p.name());
@@ -364,7 +364,7 @@ public class SalesPage {
             card.setPrefSize(152, 164);
             card.setMaxSize(152, 164);
             card.getStyleClass().add("product-card");
-            boolean unavailable = p.trackStock() && p.stock() <= 0 && !app.db().canOversell(p.id());
+            boolean unavailable = p.trackStock() && p.stock() <= 0 && !app.db().productData().canOversell(p.id());
             if (unavailable) {
                 card.getStyleClass().add("product-card-disabled");
                 card.setDisable(true);
@@ -387,7 +387,7 @@ public class SalesPage {
         StackPane holder = new StackPane();
         holder.getStyleClass().add("product-visual");
         Image loaded = null;
-        ProductDetails details = app.db().productDetails(p.id());
+        ProductDetails details = app.db().productData().productDetails(p.id());
         if (details != null && details.imagePath() != null && !details.imagePath().isBlank()) {
             java.io.File file = new java.io.File(details.imagePath());
             if (file.isFile())
@@ -418,7 +418,7 @@ public class SalesPage {
 
     private String imagePath(Product p) {
         String category =
-                app.db().categories(false).stream()
+                app.db().categoryData().categories(false).stream()
                         .filter(c -> c.id() == p.categoryId())
                         .map(Category::name)
                         .findFirst()
@@ -436,12 +436,12 @@ public class SalesPage {
     }
 
     private void chooseProduct(Product p) {
-        List<AddOn> options = app.db().addOnsForProduct(p.id());
+        List<AddOn> options = app.db().addOnData().addOnsForProduct(p.id());
         if (options.isEmpty()) {
             CartItem item = new CartItem(p, 1, List.of());
             app.cart().add(item);
             try {
-                app.db().validateStock(app.cart());
+                app.db().productData().validateStock(app.cart());
             } catch (Exception ex) {
                 app.cart().remove(item);
                 ScreenUtil.error("Cannot update cart", ex.getMessage());
@@ -526,7 +526,7 @@ public class SalesPage {
                 e -> {
                     item.setQuantity(item.quantity() + 1);
                     try {
-                        app.db().validateStock(app.cart());
+                        app.db().productData().validateStock(app.cart());
                         changed();
                     } catch (Exception ex) {
                         item.setQuantity(item.quantity() - 1);
@@ -645,7 +645,7 @@ public class SalesPage {
             app.persistCurrentTableOrder();
             if (goToFloor) app.showTables();
             else {
-                app.db().markSent(app.orderId());
+                app.db().orderData().markSent(app.orderId());
                 ScreenUtil.info("Order sent", "Order #" + app.orderId() + " was sent.");
             }
         } catch (Exception e) {

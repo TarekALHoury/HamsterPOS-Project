@@ -96,7 +96,7 @@ public final class RegisterStore {
     }
 
     private double opening() {
-        double amount = Double.parseDouble(db.setting("opening_cash"));
+        double amount = Double.parseDouble(db.settings().setting("opening_cash"));
         if (!Double.isFinite(amount) || amount < 0)
             throw new IllegalArgumentException("Opening cash must be zero or positive.");
         return amount;

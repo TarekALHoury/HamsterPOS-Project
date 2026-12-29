@@ -10,13 +10,13 @@ public final class ManagementPersistenceCheck {
     public static void main(String[] args) throws Exception {
         Database db = new Database();
         db.initialize();
-        db.saveCategory(null, "Persistence Category", 6);
+        db.categoryData().saveCategory(null, "Persistence Category", 6);
         Category category =
-                db.categories(false).stream()
+                db.categoryData().categories(false).stream()
                         .filter(c -> c.name().equals("Persistence Category"))
                         .findFirst()
                         .orElseThrow();
-        db.saveCategory(category.id(), "Persistence Category Edited", 7);
+        db.categoryData().saveCategory(category.id(), "Persistence Category Edited", 7);
         Path uploadSource = Path.of("upload-source.png");
         try (var in =
                 ManagementPersistenceCheck.class.getResourceAsStream(
@@ -37,18 +37,18 @@ public final class ManagementPersistenceCheck {
                         9,
                         true,
                         storedImage);
-        int productId = db.saveProduct(created);
-        db.setProductAddOnGroups(productId, new LinkedHashSet<>(db.addOnGroups()));
+        int productId = db.productData().saveProduct(created);
+        db.addOnData().setProductAddOnGroups(productId, new LinkedHashSet<>(db.addOnData().addOnGroups()));
         db.close();
 
         db = new Database();
         db.initialize();
         Category restoredCategory =
-                db.categories(false).stream()
+                db.categoryData().categories(false).stream()
                         .filter(c -> c.id() == category.id())
                         .findFirst()
                         .orElseThrow();
-        ProductDetails restored = db.productDetails(productId);
+        ProductDetails restored = db.productData().productDetails(productId);
         require(
                 restoredCategory.name().equals("Persistence Category Edited")
                         && restoredCategory.displayOrder() == 7,
@@ -63,9 +63,9 @@ public final class ManagementPersistenceCheck {
                 Files.isRegularFile(Path.of(restored.imagePath())),
                 "Product image did not persist");
         require(
-                !db.assignedAddOnGroups(productId).isEmpty(),
+                !db.addOnData().assignedAddOnGroups(productId).isEmpty(),
                 "Option group assignment did not persist");
-        db.saveProduct(
+        db.productData().saveProduct(
                 new ProductDetails(
                         productId,
                         restored.categoryId(),
@@ -82,7 +82,7 @@ public final class ManagementPersistenceCheck {
 
         db = new Database();
         db.initialize();
-        ProductDetails edited = db.productDetails(productId);
+        ProductDetails edited = db.productData().productDetails(productId);
         require(
                 edited.id() == productId
                         && edited.name().equals("No Barcode Product Edited")

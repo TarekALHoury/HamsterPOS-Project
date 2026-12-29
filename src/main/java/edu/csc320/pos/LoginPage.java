@@ -101,7 +101,7 @@ public class LoginPage {
             ScreenUtil.error("PIN too short", "Enter at least four digits.");
             return;
         }
-        User user = app.db().authenticate(pin.toString());
+        User user = app.db().userData().authenticate(pin.toString());
         if (user == null) {
             pin.setLength(0);
             updateIndicator();

@@ -40,21 +40,21 @@ public final class HeldSaleCheck {
         try (Database db = new Database()) {
             db.initialize();
             AppState app = new AppState(new Stage(), db);
-            app.setUser(db.authenticate("1234"));
-            var products = db.products(true);
+            app.setUser(db.userData().authenticate("1234"));
+            var products = db.productData().products(true);
             int stock = products.getFirst().stock();
             app.startOrder(null);
             app.cart().add(new CartItem(products.getFirst(), 2, List.of()));
             app.persistCurrentTableOrder();
-            check(db.heldSales().isEmpty(), "A fast sale is not saved until held");
+            check(db.orderData().heldSales().isEmpty(), "A fast sale is not saved until held");
             app.holdSale();
             check(
                     app.cart().isEmpty()
-                            && db.heldSales().size() == 1
-                            && db.heldSales().getFirst().items() == 2,
+                            && db.orderData().heldSales().size() == 1
+                            && db.orderData().heldSales().getFirst().items() == 2,
                     "Held");
-            check(db.products(true).getFirst().stock() == stock, "Holding takes no stock");
-            int first = db.heldSales().getFirst().id();
+            check(db.productData().products(true).getFirst().stock() == stock, "Holding takes no stock");
+            int first = db.orderData().heldSales().getFirst().id();
             app.cart().add(new CartItem(products.get(1), 1, List.of()));
             app.retrieveSale(first);
             check(
@@ -62,21 +62,21 @@ public final class HeldSaleCheck {
                             && app.cart().size() == 1
                             && app.cart().getFirst().quantity() == 2,
                     "Retrieved");
-            check(db.heldSales().size() == 2, "The sale on screen was held, not lost");
+            check(db.orderData().heldSales().size() == 2, "The sale on screen was held, not lost");
             app.cart().getFirst().setQuantity(3);
             app.persistCurrentTableOrder();
-            check(db.heldSales().getFirst().items() == 3, "Changes to a retrieved sale are saved");
+            check(db.orderData().heldSales().getFirst().items() == 3, "Changes to a retrieved sale are saved");
             double total = app.total();
-            db.completeSale(app.user(), null, app.cart(), app.orderId(), total, 0, null, "CASH");
+            db.checkoutData().completeSale(app.user(), null, app.cart(), app.orderId(), total, 0, null, "CASH");
             app.clearOrder();
             check(
-                    db.heldSales().size() == 1 && db.products(true).getFirst().stock() == stock - 3,
+                    db.orderData().heldSales().size() == 1 && db.productData().products(true).getFirst().stock() == stock - 3,
                     "Paying a retrieved sale completes it once");
-            app.retrieveSale(db.heldSales().getFirst().id());
+            app.retrieveSale(db.orderData().heldSales().getFirst().id());
             app.cart().clear();
             app.persistCurrentTableOrder();
             check(
-                    db.heldSales().isEmpty() && app.orderId() == null,
+                    db.orderData().heldSales().isEmpty() && app.orderId() == null,
                     "Emptying a retrieved sale removes it");
         }
     }

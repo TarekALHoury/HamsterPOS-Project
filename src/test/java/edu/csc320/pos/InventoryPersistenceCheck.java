@@ -22,9 +22,9 @@ public final class InventoryPersistenceCheck {
         throw new AssertionError("Expected validation failure");
     }
 
-    static Database.SalePayment payment(
+    static CheckoutData.SalePayment payment(
             String method, String currency, String amount, String base) {
-        return new Database.SalePayment(
+        return new CheckoutData.SalePayment(
                 method,
                 currency,
                 new BigDecimal(amount),
@@ -45,8 +45,8 @@ public final class InventoryPersistenceCheck {
         Database db = new Database();
         db.initialize();
         InventoryStore store = new InventoryStore(db);
-        User user = db.authenticate("1234");
-        Product product = db.products(false).get(0);
+        User user = db.userData().authenticate("1234");
+        Product product = db.productData().products(false).get(0);
         int initial = product.stock();
         check(store.quantities(1).get(product.id()) == initial, "Migration preserves stock");
         store.saveName(true, null, "Kitchen");
@@ -57,7 +57,7 @@ public final class InventoryPersistenceCheck {
         held.discount = 1;
         store.hold(held, user);
         int id = held.id;
-        check(db.productDetails(product.id()).stock() == initial, "Hold must not change stock");
+        check(db.productData().productDetails(product.id()).stock() == initial, "Hold must not change stock");
         db.close();
         db = new Database();
         db.initialize();
@@ -75,11 +75,11 @@ public final class InventoryPersistenceCheck {
                 user,
                 List.of(payment("CASH", "USD", "5", "5"), payment("CARD", "LBP", "268500", "3")));
         check(
-                db.stockPaymentsToday("OUT", true) == 5 && db.stockPaymentsToday("OUT", false) == 8,
+                db.cashData().stockPaymentsToday("OUT", true) == 5 && db.cashData().stockPaymentsToday("OUT", false) == 8,
                 "Only register cash affects drawer; full payment reported separately");
-        check(db.productDetails(product.id()).stock() == initial + 4, "Purchase increases stock");
+        check(db.productData().productDetails(product.id()).stock() == initial + 4, "Purchase increases stock");
         check(
-                db.productDetails(product.id()).costPrice() == 0,
+                db.productData().productDetails(product.id()).costPrice() == 0,
                 "Transaction price never overwrites Buy Price");
         InventoryStore s = store;
         rejects(() -> s.settle(restored, user, List.of(payment("CASH", "USD", "8", "8"))));
@@ -93,7 +93,7 @@ public final class InventoryPersistenceCheck {
                         && store.quantities(2).get(product.id()) == 3,
                 "Transfer updates both locations");
         check(
-                db.productDetails(product.id()).stock() == initial + 4,
+                db.productData().productDetails(product.id()).stock() == initial + 4,
                 "Transfer preserves aggregate");
         Ticket returned = ticket(product, 2, 2);
         returned.reason = RETURN;
@@ -101,10 +101,10 @@ public final class InventoryPersistenceCheck {
         store.settle(returned, user, List.of(payment("CASH", "USD", "10", "10")));
         check(
                 store.quantities(2).get(product.id()) == 1
-                        && db.productDetails(product.id()).stock() == initial + 2,
+                        && db.productData().productDetails(product.id()).stock() == initial + 2,
                 "Return decreases selected location");
         check(
-                db.stockPaymentsToday("IN", true) == 0 && db.stockPaymentsToday("IN", false) == 4,
+                db.cashData().stockPaymentsToday("IN", true) == 0 && db.cashData().stockPaymentsToday("IN", false) == 4,
                 "External refund excluded from register");
         Ticket excess = ticket(product, 2, 2);
         excess.reason = RETURN;
@@ -137,11 +137,11 @@ public final class InventoryPersistenceCheck {
         }
         // A normal restaurant sale still reduces aggregate stock and is allocated to Main Stock.
         Product fresh =
-                db.products(false).stream()
+                db.productData().products(false).stream()
                         .filter(p -> p.id() == product.id())
                         .findFirst()
                         .orElseThrow();
-        db.completeSale(
+        db.checkoutData().completeSale(
                 user,
                 null,
                 List.of(new CartItem(fresh, 1, List.of())),

@@ -163,7 +163,7 @@ public final class AppSidebar {
     }
 
     private boolean allowed(String area) {
-        return app.db().canOpen(app.user(), area);
+        return app.db().userData().canOpen(app.user(), area);
     }
 
     private Label section(String text) {

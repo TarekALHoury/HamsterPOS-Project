@@ -161,7 +161,7 @@ public class EditSalesPage {
     private void load() {
         try {
             orders.clear();
-            orders.addAll(app.db().sales(""));
+            orders.addAll(app.db().historyData().sales(""));
             orders.sort(
                     Comparator.comparing(SaleSummary::time)
                             .reversed()
@@ -405,9 +405,9 @@ public class EditSalesPage {
                         : (StackPane) results.getScene().getRoot();
         if (host.lookup("#history-receipt-overlay") != null) return;
         try {
-            List<SaleLine> lines = app.db().saleLines(sale.id());
-            Database.ReceiptTotals totals = app.db().receiptTotals(sale.id());
-            List<Database.SalePayment> payments = app.db().salePayments(sale.id());
+            List<SaleLine> lines = app.db().historyData().saleLines(sale.id());
+            HistoryData.ReceiptTotals totals = app.db().historyData().receiptTotals(sale.id());
+            List<CheckoutData.SalePayment> payments = app.db().checkoutData().salePayments(sale.id());
             StackPane overlay = new StackPane();
             overlay.setId("history-receipt-overlay");
             overlay.getStyleClass().add("modal-overlay");
@@ -516,7 +516,7 @@ public class EditSalesPage {
                                             new Label("Cash received (USD base)"),
                                             app.usd(totals.received())));
             } else
-                for (Database.SalePayment payment : payments) {
+                for (CheckoutData.SalePayment payment : payments) {
                     String amount =
                             payment.currency().equals("USD")
                                     ? app.usd(payment.amount().doubleValue())
@@ -730,7 +730,7 @@ public class EditSalesPage {
                         host.getChildren().remove(overlay);
                         if (externalRefresh != null) externalRefresh.run();
                         else load();
-                        app.db().sales("").stream()
+                        app.db().historyData().sales("").stream()
                                 .filter(s -> s.id() == sale.id())
                                 .findFirst()
                                 .ifPresent(s -> openReceipt(s, false));
@@ -782,11 +782,11 @@ public class EditSalesPage {
 
     private void openTicketEditor(SaleSummary sale, StackPane host) {
         try {
-            List<CartItem> original = app.db().ticketCart(sale.id());
-            if (original.size() != app.db().saleLines(sale.id()).size())
+            List<CartItem> original = app.db().historyData().ticketCart(sale.id());
+            if (original.size() != app.db().historyData().saleLines(sale.id()).size())
                 throw new IllegalStateException(
                         "A product on this ticket is no longer available for editing.");
-            List<Product> products = new ArrayList<>(app.db().products(true));
+            List<Product> products = new ArrayList<>(app.db().productData().products(true));
             for (CartItem item : original)
                 if (products.stream().noneMatch(p -> p.id() == item.product().id()))
                     products.add(item.product());
@@ -822,7 +822,7 @@ public class EditSalesPage {
                             String.format(
                                     Locale.US,
                                     "%.2f",
-                                    app.db().receiptTotals(sale.id()).discount()));
+                                    app.db().historyData().receiptTotals(sale.id()).discount()));
             orderDiscount.setPromptText("0.00");
             orderDiscount.setMaxWidth(130);
             HBox discountRow = new HBox(10, new Label("Order discount"), orderDiscount);
@@ -851,11 +851,11 @@ public class EditSalesPage {
                                             ? 0
                                             : ScreenUtil.number(
                                                     orderDiscount.getText(), "Order discount");
-                            app.db().correctPaidTicket(sale.id(), app.user(), corrected, discount);
+                            app.db().historyData().correctPaidTicket(sale.id(), app.user(), corrected, discount);
                             host.getChildren().remove(overlay);
                             if (externalRefresh != null) externalRefresh.run();
                             else load();
-                            app.db().sales("").stream()
+                            app.db().historyData().sales("").stream()
                                     .filter(s -> s.id() == sale.id())
                                     .findFirst()
                                     .ifPresent(s -> openReceipt(s, false));
@@ -942,7 +942,7 @@ public class EditSalesPage {
             choices.clear();
             options.getChildren().clear();
             if (chosen == null) return;
-            for (AddOn addOn : app.db().addOnsForProduct(chosen.id())) {
+            for (AddOn addOn : app.db().addOnData().addOnsForProduct(chosen.id())) {
                 CheckBox box = new CheckBox(addOn.name() + "  +" + app.primaryMoney(addOn.price()));
                 box.setSelected(selected.contains(addOn.name()));
                 choices.put(addOn, box);

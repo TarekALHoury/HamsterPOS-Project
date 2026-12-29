@@ -114,7 +114,7 @@ public final class InventoryStore {
      * Main Stock first, then other locations, without changing the aggregate.
      */
     private void reconcile() throws SQLException {
-        for (Product p : db.products(false)) {
+        for (Product p : db.productData().products(false)) {
             Map<Integer, Integer> quantities = new LinkedHashMap<>();
             int sum = 0;
             try (PreparedStatement s =
@@ -231,11 +231,11 @@ public final class InventoryStore {
         save(t, user, List.of(), false);
     }
 
-    public void settle(Ticket t, User user, List<Database.SalePayment> payments) {
+    public void settle(Ticket t, User user, List<CheckoutData.SalePayment> payments) {
         save(t, user, payments, true);
     }
 
-    private void save(Ticket t, User user, List<Database.SalePayment> payments, boolean complete) {
+    private void save(Ticket t, User user, List<CheckoutData.SalePayment> payments, boolean complete) {
         validate(t);
         int originalId = t.id;
         if (TRANSFER.equals(t.reason) && !payments.isEmpty())
@@ -376,7 +376,7 @@ public final class InventoryStore {
         }
     }
 
-    private void validatePayments(double total, List<Database.SalePayment> payments) {
+    private void validatePayments(double total, List<CheckoutData.SalePayment> payments) {
         BigDecimal paid = BigDecimal.ZERO, cash = BigDecimal.ZERO;
         for (var p : payments) {
             if (!List.of("CASH", "CARD").contains(p.method())
@@ -448,7 +448,7 @@ public final class InventoryStore {
 
     private void loadLines(Ticket t) throws SQLException {
         Map<Integer, Product> products = new HashMap<>();
-        db.products(false).forEach(p -> products.put(p.id(), p));
+        db.productData().products(false).forEach(p -> products.put(p.id(), p));
         try (PreparedStatement p =
                 c.prepareStatement("SELECT * FROM inventory_ticket_lines WHERE ticket_id=?")) {
             p.setInt(1, t.id);

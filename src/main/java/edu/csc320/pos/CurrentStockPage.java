@@ -35,11 +35,11 @@ public final class CurrentStockPage {
         search.textProperty().addListener((o, a, b) -> filter());
         ToggleButton oversellAll = ScreenUtil.toggle("Oversell all");
         oversellAll.setId("oversell-all");
-        oversellAll.setSelected("true".equals(app.db().setting("oversell_all")));
+        oversellAll.setSelected("true".equals(app.db().settings().setting("oversell_all")));
         oversellAll.setOnAction(
                 e ->
                         app.db()
-                                .saveSetting(
+                                .settings().saveSetting(
                                         "oversell_all", String.valueOf(oversellAll.isSelected())));
         Label oversellLabel = new Label("Oversell all");
         oversellLabel.setTooltip(

@@ -28,18 +28,18 @@ public class TicketCorrectionCheck {
                 "Use an empty temporary directory.");
         try (Database db = new Database()) {
             db.initialize();
-            User user = db.authenticate("1234");
-            Product first = db.products(true).get(0), second = db.products(true).get(1);
+            User user = db.userData().authenticate("1234");
+            Product first = db.productData().products(true).get(0), second = db.productData().products(true).get(1);
             CartItem original = new CartItem(first, 1, List.of());
             double due = original.total();
             int id =
-                    db.completeSale(
+                    db.checkoutData().completeSale(
                             user,
                             null,
                             List.of(original),
                             null,
                             List.of(
-                                    new Database.SalePayment(
+                                    new CheckoutData.SalePayment(
                                             "CARD",
                                             "USD",
                                             BigDecimal.valueOf(due),
@@ -54,9 +54,9 @@ public class TicketCorrectionCheck {
             double registerTotal = scalar(db, "SELECT total FROM orders WHERE id=" + id);
             CartItem changed = new CartItem(first, 2, List.of());
             changed.setDiscount(due);
-            db.correctPaidTicket(id, user, List.of(changed), 0);
+            db.historyData().correctPaidTicket(id, user, List.of(changed), 0);
             require(
-                    db.saleLines(id).get(0).quantity() == 2,
+                    db.historyData().saleLines(id).get(0).quantity() == 2,
                     "Receipt did not show corrected quantity");
             require(
                     scalar(db, "SELECT quantity FROM order_items WHERE order_id=" + id) == 1,
@@ -74,14 +74,14 @@ public class TicketCorrectionCheck {
                     scalar(db, "SELECT stock FROM products WHERE id=" + first.id()) == oldStock - 1,
                     "Stock delta was not applied");
             require(
-                    db.receiptTotals(id).subtotal() == changed.subtotal(),
+                    db.historyData().receiptTotals(id).subtotal() == changed.subtotal(),
                     "Corrected subtotal missing");
             require(
-                    db.ticketCart(id).get(0).quantity() == 2,
+                    db.historyData().ticketCart(id).get(0).quantity() == 2,
                     "Editor did not load latest revision");
             boolean rejected = false;
             try {
-                db.correctPaidTicket(id, user, List.of(new CartItem(second, 1, List.of())), 0);
+                db.historyData().correctPaidTicket(id, user, List.of(new CartItem(second, 1, List.of())), 0);
             } catch (IllegalArgumentException expected) {
                 rejected = true;
             }
@@ -92,14 +92,14 @@ public class TicketCorrectionCheck {
             require(
                     scalar(db, "SELECT stock FROM products WHERE id=" + first.id()) == oldStock - 1,
                     "Rejected edit changed stock");
-            db.refund(id, "Test", user);
+            db.historyData().refund(id, "Test", user);
             require(
-                    db.sales("").stream()
+                    db.historyData().sales("").stream()
                             .anyMatch(s -> s.id() == id && s.status().equals("REFUNDED")),
                     "Refund status missing");
             rejected = false;
             try {
-                db.correctPaidTicket(id, user, List.of(changed), 0);
+                db.historyData().correctPaidTicket(id, user, List.of(changed), 0);
             } catch (IllegalStateException expected) {
                 rejected = true;
             }

@@ -251,7 +251,7 @@ public class DashboardPage {
             all.setOnAction(e -> app.show(new EditSalesPage(app).view(), "Order History"));
             transactions.getChildren().add(all);
             var recent =
-                    app.db().sales("").stream()
+                    app.db().historyData().sales("").stream()
                             .filter(s -> period.contains(s.time().toLocalDate()))
                             .sorted(Comparator.comparing(Models.SaleSummary::time).reversed())
                             .limit(8)

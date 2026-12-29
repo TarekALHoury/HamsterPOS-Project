@@ -202,7 +202,7 @@ public class InventoryPage {
         search.setId("inventory-search");
         HBox.setHgrow(search, Priority.ALWAYS);
         category.getItems().add(new Category(0, "All Categories", true));
-        category.getItems().addAll(app.db().categories(false));
+        category.getItems().addAll(app.db().categoryData().categories(false));
         category.getSelectionModel().selectFirst();
         category.setPrefWidth(230);
         category.getItems().forEach(c -> categoryNames.put(c.id(), c.name()));
@@ -354,7 +354,7 @@ public class InventoryPage {
         Category selected = category.getValue();
         products.getItems()
                 .setAll(
-                        app.db().productDetailsList(search.getText()).stream()
+                        app.db().productData().productDetailsList(search.getText()).stream()
                                 .filter(
                                         p ->
                                                 selected == null

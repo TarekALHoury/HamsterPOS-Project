@@ -60,7 +60,7 @@ public class TablesPage {
 
     private void buildFloorButtons() {
         ToggleGroup group = new ToggleGroup();
-        for (String floor : app.db().floors()) {
+        for (String floor : app.db().tableData().floors()) {
             ToggleButton button = new ToggleButton(floor);
             button.setToggleGroup(group);
             button.getStyleClass().add("floor-button");
@@ -110,9 +110,9 @@ public class TablesPage {
                         .tables().stream().filter(t -> t.floor().equals(selectedFloor)).toList();
         var spots = FloorLayout.arrange(layout, java.util.Map.of());
         java.util.Map<Integer, DiningTable> current = new java.util.HashMap<>();
-        app.db().tables(selectedFloor).forEach(t -> current.put(t.id(), t));
+        app.db().tableData().tables(selectedFloor).forEach(t -> current.put(t.id(), t));
         double right = 0, bottom = 0;
-        var sent = app.db().sentTableIds();
+        var sent = app.db().orderData().sentTableIds();
         for (var placed : layout) {
             var spot = spots.get(placed.id());
             VBox card = card(current.get(placed.id()), sent.contains(placed.id()));

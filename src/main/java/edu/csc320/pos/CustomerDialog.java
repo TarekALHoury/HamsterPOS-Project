@@ -136,7 +136,7 @@ public final class CustomerDialog {
         save.setOnAction(
                 e -> {
                     try {
-                        choose.accept(app.db().addCustomer(name.getText(), phone.getText()));
+                        choose.accept(app.db().customerData().addCustomer(name.getText(), phone.getText()));
                     } catch (Exception ex) {
                         ScreenUtil.error("Could not create customer", ex.getMessage());
                     }
@@ -165,7 +165,7 @@ public final class CustomerDialog {
         Runnable load =
                 () -> {
                     Customer selected = list.getSelectionModel().getSelectedItem();
-                    list.getItems().setAll(app.db().customers(search.getText()));
+                    list.getItems().setAll(app.db().customerData().customers(search.getText()));
                     list.getSelectionModel().clearSelection();
                     Customer wanted = selected != null ? selected : app.customer();
                     if (wanted != null)

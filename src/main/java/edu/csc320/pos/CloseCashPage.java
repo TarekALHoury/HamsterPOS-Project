@@ -219,7 +219,7 @@ public class CloseCashPage {
         var z = store.summary(number);
         StringBuilder b =
                 new StringBuilder(
-                        app.db().setting("restaurant_name")
+                        app.db().settings().setting("restaurant_name")
                                 + " · Register "
                                 + number
                                 + "\nOpened: "

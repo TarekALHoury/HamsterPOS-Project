@@ -25,16 +25,16 @@ public class CustomizationCheck {
             db = new Database();
             db.initialize();
             app = new AppState(stage, db);
-            app.setUser(db.authenticate("1234"));
+            app.setUser(db.userData().authenticate("1234"));
             CustomizationStore store = new CustomizationStore(db);
-            Product p = db.products(false).get(0);
+            Product p = db.productData().products(false).get(0);
             store.save(
                     null,
                     new Group("Test Group", false, "Details", true),
                     List.of(new Option("Original option", 2, "Description")),
                     Set.of(p.id()));
             List<AddOn> opts =
-                    db.addOnsForProduct(p.id()).stream()
+                    db.addOnData().addOnsForProduct(p.id()).stream()
                             .filter(a -> a.groupName().equals("Test Group"))
                             .toList();
             check(opts.size() == 1, "Assignment");
@@ -55,24 +55,24 @@ public class CustomizationCheck {
             ((CheckBox) root.lookup(".check-box")).fire();
             check(!confirm.isDisabled(), "Required group accepts checkbox selection");
             CartItem item = new CartItem(p, 1, opts);
-            int order = db.saveOpenOrder(app.user(), null, List.of(item), null, 0, null);
+            int order = db.orderData().saveOpenOrder(app.user(), null, List.of(item), null, 0, null);
             store.save(
                     "Test Group",
                     new Group("Renamed Group", true, "", false),
                     List.of(new Option("Changed option", 5, "")),
                     Set.of(p.id()));
-            CartItem loaded = db.loadCart(order).get(0);
+            CartItem loaded = db.orderData().loadCart(order).get(0);
             check(
                     loaded.optionText().equals("Original option")
                             && loaded.unitPrice() == item.unitPrice(),
                     "Historical option name and price preserved");
             check(
-                    db.addOnsForProduct(p.id()).stream()
+                    db.addOnData().addOnsForProduct(p.id()).stream()
                             .anyMatch(a -> a.name().equals("Changed option")),
                     "Updated group assignment");
             store.delete("Renamed Group");
             check(
-                    db.loadCart(order).get(0).optionText().equals("Original option"),
+                    db.orderData().loadCart(order).get(0).optionText().equals("Original option"),
                     "Deleted groups preserve receipts");
             app.show(new AddOnsPage(app).view(), "Add-ons");
             root = (StackPane) stage.getScene().getRoot();

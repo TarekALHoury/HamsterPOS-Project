@@ -28,11 +28,11 @@ public class UserWiseReceiptCheck {
             db = new Database();
             db.initialize();
             app = new AppState(stage, db);
-            app.setUser(db.authenticate("1234"));
-            Product product = db.products(true).get(0);
+            app.setUser(db.userData().authenticate("1234"));
+            Product product = db.productData().products(true).get(0);
             CartItem line = new CartItem(product, 1, List.of());
             saleId =
-                    db.completeSale(
+                    db.checkoutData().completeSale(
                             app.user(), null, List.of(line), null, line.total(), 0, null, "CASH");
             try {
                 app.show(
@@ -71,7 +71,7 @@ public class UserWiseReceiptCheck {
             button("Refund Sale").fire();
             button("Cancel").fire();
             check(
-                    db.sales("").stream()
+                    db.historyData().sales("").stream()
                             .anyMatch(s -> s.id() == saleId && s.status().equals("COMPLETED")),
                     "Cancel preserves paid sale");
             button("Refund Sale").fire();

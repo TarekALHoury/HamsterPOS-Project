@@ -47,7 +47,7 @@ public final class OrderReversalStore {
             if (method.equals("Cash")) cash = total;
             else if (method.equals("Card")) card = total;
             else {
-                var payments = db.salePayments(id);
+                var payments = db.checkoutData().salePayments(id);
                 if (payments.isEmpty()) {
                     if ("CARD".equals(original)) card = total;
                     else if ("MIXED".equals(original))
@@ -102,7 +102,7 @@ public final class OrderReversalStore {
                     p.executeUpdate();
                 }
             if (restock)
-                for (var line : db.ticketCart(id))
+                for (var line : db.historyData().ticketCart(id))
                     if (line.product().trackStock()) {
                         try (var p =
                                 c.prepareStatement(

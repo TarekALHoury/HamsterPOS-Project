@@ -95,7 +95,7 @@ public class InventoryUiCheck {
             db = new Database();
             db.initialize();
             app = new AppState(stage, db);
-            app.setUser(db.authenticate("1234"));
+            app.setUser(db.userData().authenticate("1234"));
             app.show(new InventoryPage(app).view(), "Inventory");
             root = (StackPane) stage.getScene().getRoot();
             later(this::ticketChecks);
@@ -108,7 +108,7 @@ public class InventoryUiCheck {
                     (TableView<ProductDetails>) root.lookup("#inventory-products");
             TableView<CartItem> lines = (TableView<CartItem>) root.lookup("#inventory-ticket");
             check(
-                    products.getItems().size() == db.productDetailsList("").size(),
+                    products.getItems().size() == db.productData().productDetailsList("").size(),
                     "All products visible");
             TextField search = (TextField) root.lookup("#inventory-search");
             search.setText("Caesar");

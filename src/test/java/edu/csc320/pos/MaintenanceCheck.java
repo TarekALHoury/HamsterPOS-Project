@@ -29,28 +29,28 @@ public final class MaintenanceCheck {
         try (Database db = new Database()) {
             db.initialize();
             var store = new MaintenanceStore(db);
-            User admin = db.authenticate("1234");
+            User admin = db.userData().authenticate("1234");
             check(admin.role().equals("Admin"), "First user is Admin");
-            db.createUser("Sam", "Cashier", "5555");
-            User sam = db.authenticate("5555");
-            rejects(() -> db.createUser("Kim", "Cashier", "5555"), "Duplicate PIN");
-            rejects(() -> db.updateUser(admin.id(), "Boss", "Cashier", ""), "Last Admin kept");
+            db.userData().createUser("Sam", "Cashier", "5555");
+            User sam = db.userData().authenticate("5555");
+            rejects(() -> db.userData().createUser("Kim", "Cashier", "5555"), "Duplicate PIN");
+            rejects(() -> db.userData().updateUser(admin.id(), "Boss", "Cashier", ""), "Last Admin kept");
             rejects(() -> store.deactivate(admin.id(), admin), "Cannot remove yourself");
-            db.updateUser(sam.id(), "Samir", "Cashier", "6666");
+            db.userData().updateUser(sam.id(), "Samir", "Cashier", "6666");
             check(
-                    db.authenticate("5555") == null
-                            && db.authenticate("6666").name().equals("Samir"),
+                    db.userData().authenticate("5555") == null
+                            && db.userData().authenticate("6666").name().equals("Samir"),
                     "PIN changed");
             check(
-                    db.canOpen(admin, "Maintenance")
-                            && db.canOpen(sam, "Close Cash")
-                            && !db.canOpen(sam, "Reports"),
+                    db.userData().canOpen(admin, "Maintenance")
+                            && db.userData().canOpen(sam, "Close Cash")
+                            && !db.userData().canOpen(sam, "Reports"),
                     "Default access");
-            db.saveCashierAccess(List.of("Reports", "Maintenance"));
+            db.userData().saveCashierAccess(List.of("Reports", "Maintenance"));
             check(
-                    db.canOpen(sam, "Reports")
-                            && !db.canOpen(sam, "Close Cash")
-                            && !db.canOpen(sam, "Maintenance"),
+                    db.userData().canOpen(sam, "Reports")
+                            && !db.userData().canOpen(sam, "Close Cash")
+                            && !db.userData().canOpen(sam, "Maintenance"),
                     "Saved access");
 
             store.addFloor("Roof");
@@ -65,9 +65,9 @@ public final class MaintenanceCheck {
             check(table.floor().equals("Rooftop"), "Rename moves tables");
             store.deleteTable(table.id());
             store.deleteFloor("Rooftop");
-            check(!db.floors().contains("Rooftop"), "Floor deleted");
+            check(!db.tableData().floors().contains("Rooftop"), "Floor deleted");
             check(
-                    db.tables("Main Floor").size() == 10 && db.tables("Terrace").size() == 10,
+                    db.tableData().tables("Main Floor").size() == 10 && db.tableData().tables("Terrace").size() == 10,
                     "Ten tables on each floor");
             var first = store.tables().getFirst();
             store.deleteTable(first.id());
@@ -75,9 +75,9 @@ public final class MaintenanceCheck {
             store.saveReason(0, "Spilled");
             rejects(() -> store.saveReason(0, "spilled"), "Duplicate reason");
 
-            Product product = db.products(true).getFirst();
+            Product product = db.productData().products(true).getFirst();
             double price = product.price();
-            db.completeSale(
+            db.checkoutData().completeSale(
                     sam,
                     null,
                     List.of(new CartItem(product, 1, List.of())),
@@ -87,7 +87,7 @@ public final class MaintenanceCheck {
                     null,
                     "CASH");
             int voided =
-                    db.completeSale(
+                    db.checkoutData().completeSale(
                             sam,
                             null,
                             List.of(new CartItem(product, 1, List.of())),
@@ -114,7 +114,7 @@ public final class MaintenanceCheck {
             var paid = store.paymentsByUser(today).getFirst();
             check(Math.abs(paid.cash() - price) < 0.001 && paid.card() == 0, "Payments by user");
             store.deactivate(sam.id(), admin);
-            check(db.authenticate("6666") == null, "Removed user cannot sign in");
+            check(db.userData().authenticate("6666") == null, "Removed user cannot sign in");
         }
         try (Database db = new Database()) {
             db.initialize();

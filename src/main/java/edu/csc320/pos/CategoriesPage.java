@@ -128,7 +128,7 @@ public class CategoriesPage {
         String q = search.getText() == null ? "" : search.getText().toLowerCase();
         list.setItems(
                 FXCollections.observableArrayList(
-                        app.db().categories(false).stream()
+                        app.db().categoryData().categories(false).stream()
                                 .filter(c -> c.name().toLowerCase().contains(q))
                                 .toList()));
         if (id != null)
@@ -142,7 +142,7 @@ public class CategoriesPage {
         list.getSelectionModel().clearSelection();
         selected = null;
         name.clear();
-        displayOrder.setText(String.valueOf(app.db().nextCategoryOrder()));
+        displayOrder.setText(String.valueOf(app.db().categoryData().nextCategoryOrder()));
         name.requestFocus();
     }
 
@@ -156,7 +156,7 @@ public class CategoriesPage {
         if (selected == null) newCategory();
         else
             fill(
-                    app.db().categories(false).stream()
+                    app.db().categoryData().categories(false).stream()
                             .filter(c -> c.id() == selected.id())
                             .findFirst()
                             .orElse(selected));
@@ -169,11 +169,11 @@ public class CategoriesPage {
             int order = ScreenUtil.whole(displayOrder.getText(), "Display order");
             if (order < 1) throw new IllegalArgumentException("Display order must be positive.");
             Integer id = selected == null ? null : selected.id();
-            app.db().saveCategory(id, name.getText(), order);
+            app.db().categoryData().saveCategory(id, name.getText(), order);
             Integer savedId = id;
             if (savedId == null)
                 savedId =
-                        app.db().categories(false).stream()
+                        app.db().categoryData().categories(false).stream()
                                 .filter(c -> c.name().equalsIgnoreCase(name.getText().trim()))
                                 .map(Category::id)
                                 .findFirst()
@@ -197,7 +197,7 @@ public class CategoriesPage {
                 "Delete",
                 () -> {
                     try {
-                        app.db().deleteCategory(target.id());
+                        app.db().categoryData().deleteCategory(target.id());
                         load(null);
                         newCategory();
                     } catch (Exception e) {

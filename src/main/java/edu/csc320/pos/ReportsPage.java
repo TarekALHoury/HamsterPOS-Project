@@ -54,7 +54,7 @@ public class ReportsPage {
     }
 
     private VBox overview() {
-        double sales = app.db().completedSalesToday(), refunds = app.db().refundsToday();
+        double sales = app.db().cashData().completedSalesToday(), refunds = app.db().cashData().refundsToday();
         VBox b =
                 new VBox(
                         16,
@@ -79,7 +79,7 @@ public class ReportsPage {
         chart.setTitle("Completed sales by product");
         XYChart.Series<String, Number> series = new XYChart.Series<>();
         series.setName("Revenue");
-        for (ProductSales p : app.db().productSales())
+        for (ProductSales p : app.db().historyData().productSales())
             series.getData().add(new XYChart.Data<>(p.product(), p.total()));
         chart.getData().add(series);
         return chart;
@@ -103,7 +103,7 @@ public class ReportsPage {
         status.setCellValueFactory(
                 v -> new javafx.beans.property.SimpleStringProperty(v.getValue().status()));
         t.getColumns().addAll(id, date, total, status);
-        t.setItems(FXCollections.observableArrayList(app.db().sales("")));
+        t.setItems(FXCollections.observableArrayList(app.db().historyData().sales("")));
         return t;
     }
 
@@ -111,7 +111,7 @@ public class ReportsPage {
         TableView<SaleSummary> t = transactions();
         t.setItems(
                 FXCollections.observableArrayList(
-                        app.db().sales("").stream()
+                        app.db().historyData().sales("").stream()
                                 .filter(s -> s.status().equals("REFUNDED"))
                                 .toList()));
         return t;

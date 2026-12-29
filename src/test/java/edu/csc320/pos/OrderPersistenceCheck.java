@@ -9,18 +9,18 @@ public final class OrderPersistenceCheck {
     public static void main(String[] args) {
         Database db = new Database();
         db.initialize();
-        User user = db.authenticate("1234");
-        DiningTable table = db.tables("Main Floor").get(0);
-        Product product = db.products(true).get(0);
-        Customer customer = db.addCustomer("Persistence Customer", "555-0100");
+        User user = db.userData().authenticate("1234");
+        DiningTable table = db.tableData().tables("Main Floor").get(0);
+        Product product = db.productData().products(true).get(0);
+        Customer customer = db.customerData().addCustomer("Persistence Customer", "555-0100");
         CartItem item = new CartItem(product, 2, List.of());
         item.applyFixedDiscount(2);
-        int id = db.saveOpenOrder(user, table, List.of(item), null, 1, customer.id());
+        int id = db.orderData().saveOpenOrder(user, table, List.of(item), null, 1, customer.id());
         db.close();
         db = new Database();
         db.initialize();
-        List<CartItem> restored = db.loadCart(id);
-        OrderState state = db.loadOrderState(id);
+        List<CartItem> restored = db.orderData().loadCart(id);
+        OrderState state = db.orderData().loadOrderState(id);
         require(
                 restored.size() == 1 && Math.abs(restored.get(0).discount() - 2) < .001,
                 "Item discount did not persist");
@@ -30,10 +30,10 @@ public final class OrderPersistenceCheck {
                         && state.customer().name().equals("Persistence Customer"),
                 "Order discount/customer did not persist");
         double due = restored.get(0).total() - state.orderDiscount();
-        db.completeSale(
+        db.checkoutData().completeSale(
                 user, table, restored, id, due, state.orderDiscount(), state.customer().id());
         SaleSummary sale =
-                db.sales("Persistence Customer").stream()
+                db.historyData().sales("Persistence Customer").stream()
                         .filter(s -> s.id() == id)
                         .findFirst()
                         .orElseThrow();
@@ -42,15 +42,15 @@ public final class OrderPersistenceCheck {
                         && sale.customer().equals("Persistence Customer"),
                 "Completed sale did not retain total/customer");
         require(
-                Math.abs(db.saleLines(id).get(0).discount() - 2) < .001,
+                Math.abs(db.historyData().saleLines(id).get(0).discount() - 2) < .001,
                 "Sales history did not retain item discount");
-        db.saveSetting("currency_usd_enabled", "false");
-        db.saveSetting("currency_lbp_enabled", "true");
-        db.saveSetting("usd_lbp_rate", "89500");
+        db.settings().saveSetting("currency_usd_enabled", "false");
+        db.settings().saveSetting("currency_lbp_enabled", "true");
+        db.settings().saveSetting("usd_lbp_rate", "89500");
         require(
-                !Boolean.parseBoolean(db.setting("currency_usd_enabled"))
-                        && Boolean.parseBoolean(db.setting("currency_lbp_enabled"))
-                        && db.setting("usd_lbp_rate").equals("89500"),
+                !Boolean.parseBoolean(db.settings().setting("currency_usd_enabled"))
+                        && Boolean.parseBoolean(db.settings().setting("currency_lbp_enabled"))
+                        && db.settings().setting("usd_lbp_rate").equals("89500"),
                 "Currency configuration did not persist");
         db.close();
         System.out.println(

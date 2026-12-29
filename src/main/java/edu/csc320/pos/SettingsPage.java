@@ -104,9 +104,9 @@ public class SettingsPage {
 
     private void load() {
         CurrencySettings currencies = app.currencySettings();
-        restaurant.setText(app.db().setting("restaurant_name"));
-        rate.setText(plain(app.db().setting("usd_lbp_rate")));
-        opening.setText(app.db().setting("opening_cash"));
+        restaurant.setText(app.db().settings().setting("restaurant_name"));
+        rate.setText(plain(app.db().settings().setting("usd_lbp_rate")));
+        opening.setText(app.db().settings().setting("opening_cash"));
         usd.setSelected(currencies.usdEnabled());
         lbp.setSelected(currencies.lbpEnabled());
         dark.setSelected(app.darkMode());
@@ -154,12 +154,12 @@ public class SettingsPage {
                 throw new IllegalArgumentException("Exchange rate must be positive.");
             if (ScreenUtil.number(opening.getText(), "Opening cash") < 0)
                 throw new IllegalArgumentException("Opening cash must be zero or positive.");
-            app.db().saveSetting("restaurant_name", restaurant.getText().trim());
-            app.db().saveSetting("currency_usd_enabled", String.valueOf(usd.isSelected()));
-            app.db().saveSetting("currency_lbp_enabled", String.valueOf(lbp.isSelected()));
-            app.db().saveSetting("usd_lbp_rate", plain(String.valueOf(exchange)));
-            app.db().saveSetting("currency", usd.isSelected() ? "USD" : "LBP");
-            app.db().saveSetting("opening_cash", opening.getText().trim());
+            app.db().settings().saveSetting("restaurant_name", restaurant.getText().trim());
+            app.db().settings().saveSetting("currency_usd_enabled", String.valueOf(usd.isSelected()));
+            app.db().settings().saveSetting("currency_lbp_enabled", String.valueOf(lbp.isSelected()));
+            app.db().settings().saveSetting("usd_lbp_rate", plain(String.valueOf(exchange)));
+            app.db().settings().saveSetting("currency", usd.isSelected() ? "USD" : "LBP");
+            app.db().settings().saveSetting("opening_cash", opening.getText().trim());
             boolean theme = dark.isSelected() != app.darkMode();
             app.setDarkMode(dark.isSelected());
             // Reapply the stylesheets only when the theme changed.

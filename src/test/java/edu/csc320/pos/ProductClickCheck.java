@@ -17,26 +17,26 @@ public class ProductClickCheck {
                                         db.initialize();
                                         Stage stage = new Stage();
                                         AppState app = new AppState(stage, db);
-                                        app.setUser(db.authenticate("1234"));
+                                        app.setUser(db.userData().authenticate("1234"));
                                         app.startOrder(null);
                                         app.showSales();
                                         Parent root = stage.getScene().getRoot();
                                         root.applyCss();
                                         root.layout();
                                         var with =
-                                                db.products(true).stream()
+                                                db.productData().products(true).stream()
                                                         .filter(
                                                                 p ->
-                                                                        !db.addOnsForProduct(p.id())
+                                                                        !db.addOnData().addOnsForProduct(p.id())
                                                                                         .isEmpty()
                                                                                 && p.stock() > 0)
                                                         .findFirst()
                                                         .orElseThrow();
                                         var without =
-                                                db.products(true).stream()
+                                                db.productData().products(true).stream()
                                                         .filter(
                                                                 p ->
-                                                                        db.addOnsForProduct(p.id())
+                                                                        db.addOnData().addOnsForProduct(p.id())
                                                                                         .isEmpty()
                                                                                 && p.stock() > 0)
                                                         .findFirst()

@@ -117,9 +117,9 @@ public final class CustomizationStore {
                     group.description(),
                     group.required());
             for (Option o : options) {
-                int id = db.addAddOn(group.name(), o.name(), o.price(), group.required());
+                int id = db.addOnData().addAddOn(group.name(), o.name(), o.price(), group.required());
                 execute("INSERT INTO option_descriptions VALUES(?,?)", id, o.description());
-                for (int product : products) db.assignAddOn(product, id);
+                for (int product : products) db.addOnData().assignAddOn(product, id);
             }
             c.commit();
         } catch (Exception e) {
@@ -138,8 +138,8 @@ public final class CustomizationStore {
 
     public Set<Integer> assigned(String group) {
         Set<Integer> ids = new HashSet<>();
-        for (var p : db.products(false))
-            if (db.assignedAddOnGroups(p.id()).contains(group)) ids.add(p.id());
+        for (var p : db.productData().products(false))
+            if (db.addOnData().assignedAddOnGroups(p.id()).contains(group)) ids.add(p.id());
         return ids;
     }
 

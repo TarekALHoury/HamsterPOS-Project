@@ -30,12 +30,12 @@ public class OrderHistoryCheck {
             db = new Database();
             db.initialize();
             app = new AppState(stage, db);
-            app.setUser(db.authenticate("1234"));
+            app.setUser(db.userData().authenticate("1234"));
             paid = sale(0, true);
             refunded = sale(1, true);
-            db.refund(refunded, "Test refund");
+            db.historyData().refund(refunded, "Test refund");
             voided = sale(10, true);
-            db.voidSale(voided);
+            db.historyData().voidSale(voided);
             older = sale(29, true);
             legacy = sale(40, false);
             app.show(new EditSalesPage(app).view(), "Order History");
@@ -46,21 +46,21 @@ public class OrderHistoryCheck {
         }
 
         int sale(int days, boolean modern) {
-            Product p = db.products(true).get(0);
+            Product p = db.productData().products(true).get(0);
             CartItem item =
                     new CartItem(p, 2, List.of(new AddOn(0, "Extras", "Extra cheese", 1, false)));
             item.applyFixedDiscount(1);
-            Customer customer = db.addCustomer("History Customer " + days, "555");
+            Customer customer = db.customerData().addCustomer("History Customer " + days, "555");
             double total = item.total() - 1;
             int id =
                     modern
-                            ? db.completeSale(
+                            ? db.checkoutData().completeSale(
                                     app.user(),
-                                    db.tables("Main Floor").get(0),
+                                    db.tableData().tables("Main Floor").get(0),
                                     List.of(item),
                                     null,
                                     List.of(
-                                            new Database.SalePayment(
+                                            new CheckoutData.SalePayment(
                                                     "CASH",
                                                     "USD",
                                                     BigDecimal.valueOf(total + 5),
@@ -68,7 +68,7 @@ public class OrderHistoryCheck {
                                                     BigDecimal.valueOf(89500))),
                                     1,
                                     customer.id())
-                            : db.completeSale(
+                            : db.checkoutData().completeSale(
                                     app.user(), null, List.of(item), null, total, 1, customer.id());
             try (var s =
                     db.connection()
@@ -245,7 +245,7 @@ public class OrderHistoryCheck {
             button("Refund Sale").fire();
             button("Cancel").fire();
             check(
-                    db.sales("").stream()
+                    db.historyData().sales("").stream()
                             .filter(s -> s.id() == paid)
                             .findFirst()
                             .orElseThrow()

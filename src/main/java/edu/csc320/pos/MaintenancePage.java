@@ -185,10 +185,10 @@ public final class MaintenancePage {
                     if (account == null) {
                         if (name.getText().isBlank())
                             throw new IllegalArgumentException("User name is required.");
-                        app.db().createUser(name.getText().trim(), role.getValue(), pin.getText());
+                        app.db().userData().createUser(name.getText().trim(), role.getValue(), pin.getText());
                     } else {
                         app.db()
-                                .updateUser(
+                                .userData().updateUser(
                                         account.id(),
                                         name.getText(),
                                         role.getValue(),
@@ -211,7 +211,7 @@ public final class MaintenancePage {
     }
 
     private void roles() {
-        Set<String> allowed = app.db().cashierAccess();
+        Set<String> allowed = app.db().userData().cashierAccess();
         GridPane grid = new GridPane();
         grid.setHgap(48);
         grid.setVgap(14);
@@ -223,7 +223,7 @@ public final class MaintenancePage {
                 ScreenUtil.heading("Admin"),
                 ScreenUtil.heading("Cashier"));
         Map<String, CheckBox> boxes = new LinkedHashMap<>();
-        List<String> areas = new ArrayList<>(Database.CASHIER_AREAS);
+        List<String> areas = new ArrayList<>(UserData.CASHIER_AREAS);
         areas.add("Maintenance");
         for (String area : areas) {
             CheckBox admin = new CheckBox(), cashier = new CheckBox();
@@ -240,7 +240,7 @@ public final class MaintenancePage {
         save.setOnAction(
                 e -> {
                     app.db()
-                            .saveCashierAccess(
+                            .userData().saveCashierAccess(
                                     boxes.entrySet().stream()
                                             .filter(b -> b.getValue().isSelected())
                                             .map(Map.Entry::getKey)

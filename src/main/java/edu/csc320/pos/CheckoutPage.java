@@ -26,7 +26,7 @@ public class CheckoutPage {
             currencyButton = new Button("USD ↔ LBP");
     private final VBox paymentLines = new VBox(8);
     private final Label balanceTitle = new Label("Remaining Due"), receivedTitle = new Label();
-    private final List<Database.SalePayment> payments = new ArrayList<>();
+    private final List<CheckoutData.SalePayment> payments = new ArrayList<>();
     private GridPane quick;
     private boolean inputLbp;
     private boolean replaceOnNextKey;
@@ -43,7 +43,7 @@ public class CheckoutPage {
         return this;
     }
 
-    private java.util.function.BiConsumer<List<Database.SalePayment>, Boolean> inventoryCompleted;
+    private java.util.function.BiConsumer<List<CheckoutData.SalePayment>, Boolean> inventoryCompleted;
 
     public CheckoutPage(AppState app) {
         this.app = app;
@@ -53,7 +53,7 @@ public class CheckoutPage {
     public CheckoutPage(
             AppState app,
             double total,
-            java.util.function.BiConsumer<List<Database.SalePayment>, Boolean> completed) {
+            java.util.function.BiConsumer<List<CheckoutData.SalePayment>, Boolean> completed) {
         this(app);
         inventoryTotal = total;
         inventoryCompleted = completed;
@@ -318,7 +318,7 @@ public class CheckoutPage {
 
     private BigDecimal paid() {
         return payments.stream()
-                .map(Database.SalePayment::baseAmount)
+                .map(CheckoutData.SalePayment::baseAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
@@ -373,7 +373,7 @@ public class CheckoutPage {
             return;
         }
         payments.add(
-                new Database.SalePayment(
+                new CheckoutData.SalePayment(
                         cardPayment ? "CARD" : "CASH",
                         inputLbp ? "LBP" : "USD",
                         entered(),
@@ -385,7 +385,7 @@ public class CheckoutPage {
 
     private void renderPayments() {
         paymentLines.getChildren().clear();
-        for (Database.SalePayment payment : new ArrayList<>(payments)) {
+        for (CheckoutData.SalePayment payment : new ArrayList<>(payments)) {
             String text =
                     (payment.method().equals("CASH") ? "Cash" : "Card")
                             + " — "
@@ -470,7 +470,7 @@ public class CheckoutPage {
             BigDecimal cashChange = paid().subtract(due()).max(BigDecimal.ZERO);
             int id =
                     app.db()
-                            .completeSale(
+                            .checkoutData().completeSale(
                                     app.user(),
                                     app.table(),
                                     app.cart(),
@@ -494,7 +494,7 @@ public class CheckoutPage {
         VBox receipt =
                 ScreenUtil.card(
                         ScreenUtil.heading("Payment complete"),
-                        new Label(app.db().setting("restaurant_name")),
+                        new Label(app.db().settings().setting("restaurant_name")),
                         new Label("Receipt #" + id),
                         new Separator());
         if (app.customer() != null)

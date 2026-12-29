@@ -19,7 +19,7 @@ public final class CurrentStockCheck {
 
     static boolean sellable(Database db, Product p) {
         try {
-            db.validateStock(List.of(new CartItem(p, 1, List.of())));
+            db.productData().validateStock(List.of(new CartItem(p, 1, List.of())));
             return true;
         } catch (IllegalArgumentException e) {
             return false;
@@ -32,10 +32,10 @@ public final class CurrentStockCheck {
         try (Database db = new Database()) {
             db.initialize();
             var store = new CurrentStockStore(db);
-            User user = db.authenticate("1234");
+            User user = db.userData().authenticate("1234");
             var row = store.rows().getFirst();
             Product product =
-                    db.products(true).stream()
+                    db.productData().products(true).stream()
                             .filter(p -> p.id() == row.id())
                             .findFirst()
                             .orElseThrow();
@@ -48,14 +48,14 @@ public final class CurrentStockCheck {
                     store.history(row.id()).getFirst().change() == -row.quantity(),
                     "History records the adjustment");
             check(!sellable(db, product), "Default blocks without stock");
-            db.saveSetting("oversell_all", "true");
+            db.settings().saveSetting("oversell_all", "true");
             check(sellable(db, product), "Oversell all allows Default");
             store.save(List.of(with(saved, 0, null, "BLOCK")));
             check(!sellable(db, product), "Block wins over Oversell all");
-            db.saveSetting("oversell_all", "false");
+            db.settings().saveSetting("oversell_all", "false");
             store.save(List.of(with(saved, 0, null, "ALLOW")));
             check(sellable(db, product), "Allow sells without stock");
-            db.completeSale(
+            db.checkoutData().completeSale(
                     user,
                     null,
                     List.of(new CartItem(product, 2, List.of())),
