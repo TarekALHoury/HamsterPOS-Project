@@ -52,6 +52,7 @@ public final class InventoryPersistenceCheck {
         User user = db.userData().authenticate("1234");
         Product product = db.productData().products(false).get(0);
         int initial = product.stock();
+        double initialCost = db.productData().productDetails(product.id()).costPrice();
         check(store.quantities(1).get(product.id()) == initial, "Migration preserves stock");
         store.saveName(true, null, "Kitchen");
         store.saveName(false, null, "Test Supplier");
@@ -88,7 +89,7 @@ public final class InventoryPersistenceCheck {
                 db.productData().productDetails(product.id()).stock() == initial + 4,
                 "Purchase increases stock");
         check(
-                db.productData().productDetails(product.id()).costPrice() == 0,
+                db.productData().productDetails(product.id()).costPrice() == initialCost,
                 "Transaction price never overwrites Buy Price");
         InventoryStore s = store;
         rejects(() -> s.settle(restored, user, List.of(payment("CASH", "USD", "8", "8"))));

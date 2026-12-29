@@ -2,6 +2,8 @@ package edu.csc320.pos.database;
 
 import static edu.csc320.pos.common.Models.*;
 
+import edu.csc320.pos.stock.CustomizationStore;
+
 import java.sql.*;
 import java.util.*;
 
@@ -20,54 +22,7 @@ public final class SeedData {
      */
     public void seedData() throws Exception {
         if (count("users") == 0) db.userData().createUser("Demo Cashier", "Admin", "1234");
-        if (count("categories") == 0) {
-            String[] categories = {"Burgers", "Pizza", "Salads", "Drinks", "Desserts"};
-            for (String name : categories) db.categoryData().addCategory(name);
-            db.productData()
-                    .addProduct(
-                            db.categoryData().categoryId("Burgers"), "Classic Burger", 8.50, 30);
-            db.productData()
-                    .addProduct(
-                            db.categoryData().categoryId("Burgers"),
-                            "Cedar Chicken Burger",
-                            9.25,
-                            24);
-            db.productData()
-                    .addProduct(
-                            db.categoryData().categoryId("Pizza"), "Margherita Pizza", 10.00, 18);
-            db.productData()
-                    .addProduct(
-                            db.categoryData().categoryId("Pizza"), "Pepperoni Pizza", 12.50, 15);
-            db.productData()
-                    .addProduct(db.categoryData().categoryId("Salads"), "Fattoush", 6.50, 20);
-            db.productData()
-                    .addProduct(db.categoryData().categoryId("Salads"), "Caesar Salad", 7.75, 16);
-            db.productData()
-                    .addProduct(db.categoryData().categoryId("Drinks"), "Fresh Lemonade", 3.25, 40);
-            db.productData()
-                    .addProduct(
-                            db.categoryData().categoryId("Drinks"), "Sparkling Water", 2.00, 50);
-            db.productData()
-                    .addProduct(
-                            db.categoryData().categoryId("Desserts"), "Chocolate Cake", 5.50, 10);
-            db.productData()
-                    .addProduct(db.categoryData().categoryId("Desserts"), "Cheesecake", 5.75, 8);
-        }
-        if (count("addons") == 0) {
-            int large = db.addOnData().addAddOn("Size", "Large", 2.0, true);
-            int regular = db.addOnData().addAddOn("Size", "Regular", 0, true);
-            int cheese = db.addOnData().addAddOn("Extras", "Extra cheese", 1.0, false);
-            int bacon = db.addOnData().addAddOn("Extras", "Bacon", 1.5, false);
-            for (Product p : db.productData().products(false))
-                if (p.categoryId() == db.categoryData().categoryId("Burgers")
-                        || p.categoryId() == db.categoryData().categoryId("Pizza")) {
-                    db.addOnData().assignAddOn(p.id(), regular);
-                    db.addOnData().assignAddOn(p.id(), large);
-                    db.addOnData().assignAddOn(p.id(), cheese);
-                    if (p.categoryId() == db.categoryData().categoryId("Burgers"))
-                        db.addOnData().assignAddOn(p.id(), bacon);
-                }
-        }
+        if (count("categories") == 0 && count("products") == 0) seedMenu();
         int tableCount = count("dining_tables");
         // Seed tables only once, so tables deleted in Maintenance stay deleted.
         if (tableCount == 0
@@ -112,9 +67,191 @@ public final class SeedData {
         db.execute(
                 "UPDATE settings SET value='Hamster' WHERE key='restaurant_name' AND value IN"
                         + " ('Cedar Table','Hamster POS','HAMSTER POS')");
+    }
+
+    /** The starting menu: categories, products and the option groups offered with them. */
+    private void seedMenu() throws Exception {
+        String[] categories = {"Burgers", "Pizza", "Salads", "Drinks", "Desserts"};
+        for (String name : categories) db.categoryData().addCategory(name);
+        product(
+                "Burgers",
+                "Classic Beef Burger",
+                8.50,
+                40,
+                "Beef patty, lettuce, tomato, onion and house sauce");
+        product("Burgers", "Cheeseburger", 9.50, 40, "Beef patty with melted cheddar and pickles");
+        product(
+                "Burgers",
+                "Mushroom Swiss Burger",
+                10.50,
+                30,
+                "Beef patty, Swiss cheese and sauteed mushrooms");
+        product(
+                "Burgers",
+                "Crispy Chicken Burger",
+                9.00,
+                35,
+                "Fried chicken breast, coleslaw and garlic mayo");
+        product("Pizza", "Margherita Pizza", 10.00, 30, "Tomato sauce, mozzarella and basil");
+        product(
+                "Pizza",
+                "Pepperoni Pizza",
+                12.50,
+                30,
+                "Tomato sauce, mozzarella and beef pepperoni");
+        product("Pizza", "Vegetarian Pizza", 11.50, 25, "Peppers, mushrooms, olives and onion");
+        product(
+                "Pizza",
+                "BBQ Chicken Pizza",
+                13.00,
+                25,
+                "Chicken, barbecue sauce, onion and mozzarella");
+        product(
+                "Salads",
+                "Fattoush",
+                6.50,
+                30,
+                "Fresh vegetables, toasted bread and sumac dressing");
+        product("Salads", "Tabbouleh", 6.00, 30, "Parsley, tomato, bulgur, lemon and olive oil");
+        product(
+                "Salads",
+                "Caesar Salad",
+                7.75,
+                25,
+                "Romaine, parmesan, croutons and Caesar dressing");
+        product("Salads", "Greek Salad", 7.50, 25, "Tomato, cucumber, olives and feta");
+        product("Drinks", "Fresh Lemonade", 3.25, 80, "Squeezed to order");
+        product("Drinks", "Soft Drink", 2.00, 120, "Chilled can");
+        product("Drinks", "Still Water", 1.00, 120, "500 ml bottle");
+        product("Drinks", "Sparkling Water", 2.00, 80, "330 ml bottle");
+        product("Drinks", "Turkish Coffee", 2.50, 100, "Traditional coffee with cardamom");
+        product("Desserts", "Chocolate Cake", 5.50, 20, "Warm chocolate slice");
+        product("Desserts", "Cheesecake", 5.75, 20, "Creamy baked cheesecake");
+        product("Desserts", "Knafeh", 6.00, 25, "Cheese pastry with orange blossom syrup");
+        CustomizationStore options = new CustomizationStore(db);
+        options.initialize();
+        group(
+                options,
+                new CustomizationStore.Group("Make it a meal", true, "Add one side", false),
+                List.of(
+                        "Classic Beef Burger",
+                        "Cheeseburger",
+                        "Mushroom Swiss Burger",
+                        "Crispy Chicken Burger"),
+                new CustomizationStore.Option("French fries", 2.50, ""),
+                new CustomizationStore.Option("Potato wedges", 3.00, ""),
+                new CustomizationStore.Option("Coleslaw", 2.00, ""));
+        group(
+                options,
+                new CustomizationStore.Group(
+                        "Burger extras", false, "Add as many as you like", false),
+                List.of(
+                        "Classic Beef Burger",
+                        "Cheeseburger",
+                        "Mushroom Swiss Burger",
+                        "Crispy Chicken Burger"),
+                new CustomizationStore.Option("Extra cheese", 1.00, ""),
+                new CustomizationStore.Option("Beef bacon", 1.50, ""),
+                new CustomizationStore.Option("Fried egg", 1.00, ""),
+                new CustomizationStore.Option("Mushrooms", 1.25, ""),
+                new CustomizationStore.Option("Extra patty", 3.50, ""));
+        group(
+                options,
+                new CustomizationStore.Group("Leave out", false, "Remove from the burger", false),
+                List.of(
+                        "Classic Beef Burger",
+                        "Cheeseburger",
+                        "Mushroom Swiss Burger",
+                        "Crispy Chicken Burger"),
+                new CustomizationStore.Option("No onion", 0.00, ""),
+                new CustomizationStore.Option("No tomato", 0.00, ""),
+                new CustomizationStore.Option("No pickles", 0.00, ""),
+                new CustomizationStore.Option("No sauce", 0.00, ""));
+        group(
+                options,
+                new CustomizationStore.Group("Pizza size", true, "Choose a size", true),
+                List.of(
+                        "Margherita Pizza",
+                        "Pepperoni Pizza",
+                        "Vegetarian Pizza",
+                        "BBQ Chicken Pizza"),
+                new CustomizationStore.Option("Medium", 0.00, ""),
+                new CustomizationStore.Option("Large", 4.00, ""),
+                new CustomizationStore.Option("Family", 8.00, ""));
+        group(
+                options,
+                new CustomizationStore.Group("Pizza toppings", false, "Add toppings", false),
+                List.of(
+                        "Margherita Pizza",
+                        "Pepperoni Pizza",
+                        "Vegetarian Pizza",
+                        "BBQ Chicken Pizza"),
+                new CustomizationStore.Option("Extra mozzarella", 1.50, ""),
+                new CustomizationStore.Option("Mushroom topping", 1.00, ""),
+                new CustomizationStore.Option("Black olives", 0.75, ""),
+                new CustomizationStore.Option("Green peppers", 0.75, ""),
+                new CustomizationStore.Option("Extra pepperoni", 2.00, ""));
+        group(
+                options,
+                new CustomizationStore.Group("Salad additions", false, "Make it bigger", false),
+                List.of("Fattoush", "Tabbouleh", "Caesar Salad", "Greek Salad"),
+                new CustomizationStore.Option("Grilled chicken", 3.00, ""),
+                new CustomizationStore.Option("Halloumi", 2.50, ""),
+                new CustomizationStore.Option("Feta cheese", 1.50, ""),
+                new CustomizationStore.Option("Extra dressing", 0.50, ""));
+        group(
+                options,
+                new CustomizationStore.Group("Drink size", true, "Choose a size", true),
+                List.of("Fresh Lemonade"),
+                new CustomizationStore.Option("Regular", 0.00, ""),
+                new CustomizationStore.Option("Large cup", 1.00, ""));
+        group(
+                options,
+                new CustomizationStore.Group("Flavor", true, "Choose a flavor", true),
+                List.of("Soft Drink"),
+                new CustomizationStore.Option("Cola", 0.00, ""),
+                new CustomizationStore.Option("Diet Cola", 0.00, ""),
+                new CustomizationStore.Option("Lemon-Lime", 0.00, ""),
+                new CustomizationStore.Option("Orange", 0.00, ""));
+        group(
+                options,
+                new CustomizationStore.Group("Coffee sugar", true, "How sweet?", true),
+                List.of("Turkish Coffee"),
+                new CustomizationStore.Option("No sugar", 0.00, ""),
+                new CustomizationStore.Option("Medium sweet", 0.00, ""),
+                new CustomizationStore.Option("Sweet", 0.00, ""));
+        group(
+                options,
+                new CustomizationStore.Group(
+                        "Dessert extras", false, "Add something on top", false),
+                List.of("Chocolate Cake", "Cheesecake", "Knafeh"),
+                new CustomizationStore.Option("Ice cream scoop", 1.50, ""),
+                new CustomizationStore.Option("Whipped cream", 0.50, ""),
+                new CustomizationStore.Option("Chocolate sauce", 0.50, ""),
+                new CustomizationStore.Option("Crushed pistachios", 1.00, ""));
+    }
+
+    /** Adds one product. Its cost is taken as 35% of the price, for the profit report. */
+    private void product(String category, String name, double price, int stock, String about)
+            throws SQLException {
+        db.productData().addProduct(db.categoryData().categoryId(category), name, price, stock);
         db.execute(
-                "UPDATE products SET name='Hamster Chicken Burger' WHERE name='Cedar Chicken"
-                        + " Burger'");
+                "UPDATE products SET description=?,cost_price=? WHERE name=?",
+                about,
+                Math.round(price * 35) / 100.0,
+                name);
+    }
+
+    /** Creates an option group and offers it with the named products. */
+    private void group(
+            CustomizationStore store,
+            CustomizationStore.Group group,
+            List<String> products,
+            CustomizationStore.Option... options) {
+        Set<Integer> ids = new HashSet<>();
+        for (Product p : db.productData().products(false))
+            if (products.contains(p.name())) ids.add(p.id());
+        store.save(null, group, List.of(options), ids);
     }
 
     /** Number of rows in a table, used to tell whether it is still empty. */
