@@ -1,6 +1,8 @@
 package edu.csc320.pos;
 
-import static edu.csc320.pos.Models.*;
+import static edu.csc320.pos.common.Models.*;
+
+import edu.csc320.pos.database.Database;
 
 import java.nio.file.*;
 import java.util.List;
@@ -34,7 +36,8 @@ public final class SentTableCheck {
             db.orderData().markSent(order);
             check(db.orderData().sentTableIds().contains(table.id()), "Sent");
             // Reopening the table and saving it unchanged must stay sent.
-            db.orderData().saveOpenOrder(user, table, db.orderData().loadCart(order), order, 0, null);
+            db.orderData()
+                    .saveOpenOrder(user, table, db.orderData().loadCart(order), order, 0, null);
             check(db.orderData().sentTableIds().contains(table.id()), "Still sent after reopening");
             var more = db.orderData().loadCart(order);
             more.getFirst().setQuantity(2);
@@ -45,7 +48,9 @@ public final class SentTableCheck {
             check(
                     db.orderData().sentTableIds().contains(table.id()),
                     "Removing the addition leaves only sent items");
-            db.checkoutData().completeSale(user, table, more, order, more.getFirst().total(), 0, null, "CASH");
+            db.checkoutData()
+                    .completeSale(
+                            user, table, more, order, more.getFirst().total(), 0, null, "CASH");
             check(db.orderData().sentTableIds().isEmpty(), "Paid table is free");
         }
         System.out.println("PASS: sent tables");

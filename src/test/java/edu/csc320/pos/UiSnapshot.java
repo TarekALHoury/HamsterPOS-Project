@@ -1,6 +1,13 @@
 package edu.csc320.pos;
 
-import static edu.csc320.pos.Models.*;
+import static edu.csc320.pos.common.Models.*;
+
+import edu.csc320.pos.common.AppState;
+import edu.csc320.pos.database.Database;
+import edu.csc320.pos.sales.SalesPage;
+import edu.csc320.pos.sales.TablesPage;
+import edu.csc320.pos.stock.CategoriesPage;
+import edu.csc320.pos.stock.ProductsPage;
 
 import javafx.animation.PauseTransition;
 import javafx.application.Application;
@@ -42,7 +49,12 @@ public class UiSnapshot {
             app.startOrder(null);
             database.settings().saveSetting("currency_usd_enabled", "true");
             database.settings().saveSetting("currency_lbp_enabled", "true");
-            app.cart().add(new CartItem(database.productData().products(true).get(0), 1, java.util.List.of()));
+            app.cart()
+                    .add(
+                            new CartItem(
+                                    database.productData().products(true).get(0),
+                                    1,
+                                    java.util.List.of()));
             render(stage, app, 1440, 900, "target/sales-1440x900.png");
             render(stage, app, 1280, 800, "target/sales-receipt-redesign.png");
             render(stage, app, 1280, 800, "target/sales-1280x800.png");
@@ -111,7 +123,7 @@ public class UiSnapshot {
             write(tables.snapshot(null, null), "target/tables-shared-header.png");
             System.out.println(
                     "Login dots, Backspace, incorrect PIN reset, correct PIN, shared header, and"
-                        + " titles passed");
+                            + " titles passed");
         }
 
         private KeyEvent key(String text, KeyCode code) {
@@ -436,7 +448,7 @@ public class UiSnapshot {
                                                                 == null)
                                                     throw new IllegalStateException(
                                                             "Guarded table click navigation"
-                                                                + " failed");
+                                                                    + " failed");
                                                 System.out.println(
                                                         "Table hover, exit, occupied styling, floor"
                                                             + " switch, and guarded click passed");

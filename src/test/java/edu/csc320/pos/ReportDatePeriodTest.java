@@ -2,6 +2,8 @@ package edu.csc320.pos;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import edu.csc320.pos.common.ReportDateFilter;
+
 import org.junit.jupiter.api.Test;
 
 import java.sql.DriverManager;

@@ -2,6 +2,9 @@ package edu.csc320.pos;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import edu.csc320.pos.common.ReportDateFilter;
+import edu.csc320.pos.reports.TransactionsStore;
+
 import org.junit.jupiter.api.Test;
 
 import java.sql.DriverManager;
@@ -25,7 +28,7 @@ class TransactionsStoreTest {
             s.execute("INSERT INTO ticket_revisions VALUES(1,1),(2,1)");
             s.execute(
                     "INSERT INTO ticket_revision_lines"
-                        + " VALUES(1,11,'Earlier',1,15,0),(2,12,'Corrected',3,6,3)");
+                            + " VALUES(1,11,'Earlier',1,15,0),(2,12,'Corrected',3,6,3)");
             var items = store.items(1);
             assertEquals(1, items.size());
             assertEquals("Corrected", items.getFirst().product());

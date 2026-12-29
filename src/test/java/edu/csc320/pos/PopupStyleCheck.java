@@ -1,5 +1,7 @@
 package edu.csc320.pos;
 
+import edu.csc320.pos.common.ScreenUtil;
+
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
@@ -57,7 +59,7 @@ public class PopupStyleCheck {
                                         Platform.exit();
                                         System.out.println(
                                                 "PASS: normal purple and destructive red shared"
-                                                    + " confirmations");
+                                                        + " confirmations");
                                     } catch (Throwable ex) {
                                         ex.printStackTrace();
                                         System.exit(1);

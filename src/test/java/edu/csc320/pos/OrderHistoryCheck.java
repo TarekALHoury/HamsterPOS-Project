@@ -1,6 +1,11 @@
 package edu.csc320.pos;
 
-import static edu.csc320.pos.Models.*;
+import static edu.csc320.pos.common.Models.*;
+
+import edu.csc320.pos.common.AppState;
+import edu.csc320.pos.database.CheckoutData;
+import edu.csc320.pos.database.Database;
+import edu.csc320.pos.history.EditSalesPage;
 
 import javafx.application.Application;
 import javafx.scene.control.*;
@@ -54,22 +59,30 @@ public class OrderHistoryCheck {
             double total = item.total() - 1;
             int id =
                     modern
-                            ? db.checkoutData().completeSale(
-                                    app.user(),
-                                    db.tableData().tables("Main Floor").get(0),
-                                    List.of(item),
-                                    null,
-                                    List.of(
-                                            new CheckoutData.SalePayment(
-                                                    "CASH",
-                                                    "USD",
-                                                    BigDecimal.valueOf(total + 5),
-                                                    BigDecimal.valueOf(total + 5),
-                                                    BigDecimal.valueOf(89500))),
-                                    1,
-                                    customer.id())
-                            : db.checkoutData().completeSale(
-                                    app.user(), null, List.of(item), null, total, 1, customer.id());
+                            ? db.checkoutData()
+                                    .completeSale(
+                                            app.user(),
+                                            db.tableData().tables("Main Floor").get(0),
+                                            List.of(item),
+                                            null,
+                                            List.of(
+                                                    new CheckoutData.SalePayment(
+                                                            "CASH",
+                                                            "USD",
+                                                            BigDecimal.valueOf(total + 5),
+                                                            BigDecimal.valueOf(total + 5),
+                                                            BigDecimal.valueOf(89500))),
+                                            1,
+                                            customer.id())
+                            : db.checkoutData()
+                                    .completeSale(
+                                            app.user(),
+                                            null,
+                                            List.of(item),
+                                            null,
+                                            total,
+                                            1,
+                                            customer.id());
             try (var s =
                     db.connection()
                             .prepareStatement("UPDATE orders SET completed_at=? WHERE id=?")) {

@@ -1,6 +1,11 @@
 package edu.csc320.pos;
 
-import static edu.csc320.pos.Models.*;
+import static edu.csc320.pos.common.Models.*;
+
+import edu.csc320.pos.common.AppState;
+import edu.csc320.pos.database.Database;
+import edu.csc320.pos.stock.InventoryPage;
+import edu.csc320.pos.stock.StockPage;
 
 import javafx.animation.PauseTransition;
 import javafx.application.Application;

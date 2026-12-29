@@ -1,6 +1,9 @@
 package edu.csc320.pos;
 
-import static edu.csc320.pos.Models.*;
+import static edu.csc320.pos.common.Models.*;
+
+import edu.csc320.pos.database.Database;
+import edu.csc320.pos.stock.ProductsPage;
 
 import java.nio.file.*;
 import java.util.LinkedHashSet;
@@ -38,7 +41,9 @@ public final class ManagementPersistenceCheck {
                         true,
                         storedImage);
         int productId = db.productData().saveProduct(created);
-        db.addOnData().setProductAddOnGroups(productId, new LinkedHashSet<>(db.addOnData().addOnGroups()));
+        db.addOnData()
+                .setProductAddOnGroups(
+                        productId, new LinkedHashSet<>(db.addOnData().addOnGroups()));
         db.close();
 
         db = new Database();
@@ -65,19 +70,20 @@ public final class ManagementPersistenceCheck {
         require(
                 !db.addOnData().assignedAddOnGroups(productId).isEmpty(),
                 "Option group assignment did not persist");
-        db.productData().saveProduct(
-                new ProductDetails(
-                        productId,
-                        restored.categoryId(),
-                        "No Barcode Product Edited",
-                        restored.description(),
-                        restored.barcode(),
-                        13.00,
-                        restored.costPrice(),
-                        restored.trackStock(),
-                        restored.stock(),
-                        restored.active(),
-                        restored.imagePath()));
+        db.productData()
+                .saveProduct(
+                        new ProductDetails(
+                                productId,
+                                restored.categoryId(),
+                                "No Barcode Product Edited",
+                                restored.description(),
+                                restored.barcode(),
+                                13.00,
+                                restored.costPrice(),
+                                restored.trackStock(),
+                                restored.stock(),
+                                restored.active(),
+                                restored.imagePath()));
         db.close();
 
         db = new Database();
@@ -91,7 +97,7 @@ public final class ManagementPersistenceCheck {
         db.close();
         System.out.println(
                 "Category create/edit/order, optional barcode, image, option groups, stable product"
-                    + " ID, and restart persistence passed");
+                        + " ID, and restart persistence passed");
     }
 
     private static void require(boolean condition, String message) {

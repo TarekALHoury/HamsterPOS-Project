@@ -1,6 +1,9 @@
 package edu.csc320.pos;
 
-import static edu.csc320.pos.Models.*;
+import static edu.csc320.pos.common.Models.*;
+
+import edu.csc320.pos.database.Database;
+import edu.csc320.pos.reports.CurrentStockStore;
 
 import java.nio.file.*;
 import java.util.List;
@@ -55,15 +58,16 @@ public final class CurrentStockCheck {
             db.settings().saveSetting("oversell_all", "false");
             store.save(List.of(with(saved, 0, null, "ALLOW")));
             check(sellable(db, product), "Allow sells without stock");
-            db.checkoutData().completeSale(
-                    user,
-                    null,
-                    List.of(new CartItem(product, 2, List.of())),
-                    null,
-                    product.price() * 2,
-                    0,
-                    null,
-                    "CASH");
+            db.checkoutData()
+                    .completeSale(
+                            user,
+                            null,
+                            List.of(new CartItem(product, 2, List.of())),
+                            null,
+                            product.price() * 2,
+                            0,
+                            null,
+                            "CASH");
             var negative = store.rows().getFirst();
             check(negative.quantity() == -2, "Oversold quantity");
             store.save(List.of(with(negative, -2, null, "BLOCK")));

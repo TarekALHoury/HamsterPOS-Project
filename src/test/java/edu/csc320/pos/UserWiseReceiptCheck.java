@@ -1,6 +1,10 @@
 package edu.csc320.pos;
 
-import static edu.csc320.pos.Models.*;
+import static edu.csc320.pos.common.Models.*;
+
+import edu.csc320.pos.common.AppState;
+import edu.csc320.pos.database.Database;
+import edu.csc320.pos.register.UserWiseDetailsPage;
 
 import javafx.application.Application;
 import javafx.scene.control.*;
@@ -32,8 +36,16 @@ public class UserWiseReceiptCheck {
             Product product = db.productData().products(true).get(0);
             CartItem line = new CartItem(product, 1, List.of());
             saleId =
-                    db.checkoutData().completeSale(
-                            app.user(), null, List.of(line), null, line.total(), 0, null, "CASH");
+                    db.checkoutData()
+                            .completeSale(
+                                    app.user(),
+                                    null,
+                                    List.of(line),
+                                    null,
+                                    line.total(),
+                                    0,
+                                    null,
+                                    "CASH");
             try {
                 app.show(
                         new UserWiseDetailsPage(app).view(db.registers().activeId()),
@@ -87,7 +99,7 @@ public class UserWiseReceiptCheck {
             stage.close();
             System.out.println(
                     "PASS: User Wise receipt icon, shared actions, cancel and refreshed refund"
-                        + " state");
+                            + " state");
         }
     }
 }

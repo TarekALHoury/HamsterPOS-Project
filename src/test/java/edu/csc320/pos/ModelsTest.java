@@ -1,6 +1,6 @@
 package edu.csc320.pos;
 
-import static edu.csc320.pos.Models.*;
+import static edu.csc320.pos.common.Models.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 

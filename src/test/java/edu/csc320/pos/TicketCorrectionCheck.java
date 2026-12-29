@@ -1,6 +1,9 @@
 package edu.csc320.pos;
 
-import static edu.csc320.pos.Models.*;
+import static edu.csc320.pos.common.Models.*;
+
+import edu.csc320.pos.database.CheckoutData;
+import edu.csc320.pos.database.Database;
 
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -29,24 +32,26 @@ public class TicketCorrectionCheck {
         try (Database db = new Database()) {
             db.initialize();
             User user = db.userData().authenticate("1234");
-            Product first = db.productData().products(true).get(0), second = db.productData().products(true).get(1);
+            Product first = db.productData().products(true).get(0),
+                    second = db.productData().products(true).get(1);
             CartItem original = new CartItem(first, 1, List.of());
             double due = original.total();
             int id =
-                    db.checkoutData().completeSale(
-                            user,
-                            null,
-                            List.of(original),
-                            null,
-                            List.of(
-                                    new CheckoutData.SalePayment(
-                                            "CARD",
-                                            "USD",
-                                            BigDecimal.valueOf(due),
-                                            BigDecimal.valueOf(due),
-                                            BigDecimal.valueOf(89500))),
-                            0,
-                            null);
+                    db.checkoutData()
+                            .completeSale(
+                                    user,
+                                    null,
+                                    List.of(original),
+                                    null,
+                                    List.of(
+                                            new CheckoutData.SalePayment(
+                                                    "CARD",
+                                                    "USD",
+                                                    BigDecimal.valueOf(due),
+                                                    BigDecimal.valueOf(due),
+                                                    BigDecimal.valueOf(89500))),
+                                    0,
+                                    null);
             int closedRegister = db.registers().activeId();
             db.registers().close(user);
             double closedTotal = db.registers().summary(closedRegister).total();
@@ -81,7 +86,9 @@ public class TicketCorrectionCheck {
                     "Editor did not load latest revision");
             boolean rejected = false;
             try {
-                db.historyData().correctPaidTicket(id, user, List.of(new CartItem(second, 1, List.of())), 0);
+                db.historyData()
+                        .correctPaidTicket(
+                                id, user, List.of(new CartItem(second, 1, List.of())), 0);
             } catch (IllegalArgumentException expected) {
                 rejected = true;
             }
@@ -107,6 +114,6 @@ public class TicketCorrectionCheck {
         }
         System.out.println(
                 "PASS: corrected lines, immutable payment and order history, stock delta, rejection"
-                    + " and refund state");
+                        + " and refund state");
     }
 }

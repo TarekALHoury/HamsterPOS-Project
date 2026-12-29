@@ -1,6 +1,11 @@
 package edu.csc320.pos;
 
-import static edu.csc320.pos.Models.*;
+import static edu.csc320.pos.common.Models.*;
+
+import edu.csc320.pos.common.ReportDateFilter;
+import edu.csc320.pos.database.Database;
+import edu.csc320.pos.history.OrderReversalStore;
+import edu.csc320.pos.maintenance.MaintenanceStore;
 
 import java.nio.file.*;
 import java.time.LocalDate;
@@ -34,7 +39,9 @@ public final class MaintenanceCheck {
             db.userData().createUser("Sam", "Cashier", "5555");
             User sam = db.userData().authenticate("5555");
             rejects(() -> db.userData().createUser("Kim", "Cashier", "5555"), "Duplicate PIN");
-            rejects(() -> db.userData().updateUser(admin.id(), "Boss", "Cashier", ""), "Last Admin kept");
+            rejects(
+                    () -> db.userData().updateUser(admin.id(), "Boss", "Cashier", ""),
+                    "Last Admin kept");
             rejects(() -> store.deactivate(admin.id(), admin), "Cannot remove yourself");
             db.userData().updateUser(sam.id(), "Samir", "Cashier", "6666");
             check(
@@ -67,7 +74,8 @@ public final class MaintenanceCheck {
             store.deleteFloor("Rooftop");
             check(!db.tableData().floors().contains("Rooftop"), "Floor deleted");
             check(
-                    db.tableData().tables("Main Floor").size() == 10 && db.tableData().tables("Terrace").size() == 10,
+                    db.tableData().tables("Main Floor").size() == 10
+                            && db.tableData().tables("Terrace").size() == 10,
                     "Ten tables on each floor");
             var first = store.tables().getFirst();
             store.deleteTable(first.id());
@@ -77,17 +85,8 @@ public final class MaintenanceCheck {
 
             Product product = db.productData().products(true).getFirst();
             double price = product.price();
-            db.checkoutData().completeSale(
-                    sam,
-                    null,
-                    List.of(new CartItem(product, 1, List.of())),
-                    null,
-                    price,
-                    0,
-                    null,
-                    "CASH");
-            int voided =
-                    db.checkoutData().completeSale(
+            db.checkoutData()
+                    .completeSale(
                             sam,
                             null,
                             List.of(new CartItem(product, 1, List.of())),
@@ -95,7 +94,18 @@ public final class MaintenanceCheck {
                             price,
                             0,
                             null,
-                            "CARD");
+                            "CASH");
+            int voided =
+                    db.checkoutData()
+                            .completeSale(
+                                    sam,
+                                    null,
+                                    List.of(new CartItem(product, 1, List.of())),
+                                    null,
+                                    price,
+                                    0,
+                                    null,
+                                    "CARD");
             new OrderReversalStore(db)
                     .reverse(voided, false, true, "Original methods", admin, "Spilled");
             var today = new ReportDateFilter.Period(LocalDate.now(), LocalDate.now());

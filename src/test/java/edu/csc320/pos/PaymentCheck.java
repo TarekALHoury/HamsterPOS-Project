@@ -1,6 +1,10 @@
 package edu.csc320.pos;
 
-import static edu.csc320.pos.Models.*;
+import static edu.csc320.pos.common.Models.*;
+
+import edu.csc320.pos.common.AppState;
+import edu.csc320.pos.database.CheckoutData;
+import edu.csc320.pos.database.Database;
 
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -27,7 +31,7 @@ public class PaymentCheck {
                                         run();
                                         System.out.println(
                                                 "PASS: partial/mixed payments, currencies, removal,"
-                                                    + " change, persistence and table release");
+                                                        + " change, persistence and table release");
                                         Platform.exit();
                                     } catch (Throwable e) {
                                         e.printStackTrace();
@@ -150,11 +154,21 @@ public class PaymentCheck {
                             db.checkoutData().salePayments(order).size()
                                     == (scenario == 2 || mode == 2 && scenario == 0 ? 2 : 1),
                             "Payment records missing");
-                    require(!db.tableData().tables("Main Floor").get(0).occupied(), "Table not released");
+                    require(
+                            !db.tableData().tables("Main Floor").get(0).occupied(),
+                            "Table not released");
                     boolean duplicate = false;
                     try {
-                        db.checkoutData().completeSale(
-                                app.user(), null, List.of(item), order, due, 1, null, "CARD");
+                        db.checkoutData()
+                                .completeSale(
+                                        app.user(),
+                                        null,
+                                        List.of(item),
+                                        order,
+                                        due,
+                                        1,
+                                        null,
+                                        "CARD");
                     } catch (IllegalStateException expected) {
                         duplicate = true;
                     }
@@ -168,20 +182,21 @@ public class PaymentCheck {
                 java.math.BigDecimal.valueOf(cardItem.total())
                         .setScale(2, java.math.RoundingMode.HALF_UP);
         int cardOrder =
-                db.checkoutData().completeSale(
-                        app.user(),
-                        null,
-                        List.of(cardItem),
-                        null,
-                        List.of(
-                                new CheckoutData.SalePayment(
-                                        "CARD",
-                                        "USD",
-                                        cardAmount,
-                                        cardAmount,
-                                        java.math.BigDecimal.valueOf(90000))),
-                        0,
-                        null);
+                db.checkoutData()
+                        .completeSale(
+                                app.user(),
+                                null,
+                                List.of(cardItem),
+                                null,
+                                List.of(
+                                        new CheckoutData.SalePayment(
+                                                "CARD",
+                                                "USD",
+                                                cardAmount,
+                                                cardAmount,
+                                                java.math.BigDecimal.valueOf(90000))),
+                                0,
+                                null);
         require(
                 db.checkoutData().salePayments(cardOrder).get(0).method().equals("CARD"),
                 "Card-only payment missing");
@@ -195,9 +210,10 @@ public class PaymentCheck {
                         sql.createStatement()
                                 .executeQuery(
                                         "SELECT id FROM orders WHERE payment_method='MIXED' ORDER"
-                                            + " BY id DESC LIMIT 1")) {
+                                                + " BY id DESC LIMIT 1")) {
             require(r.next(), "Mixed sale missing");
-            List<CheckoutData.SalePayment> saved = reopened.checkoutData().salePayments(r.getInt(1));
+            List<CheckoutData.SalePayment> saved =
+                    reopened.checkoutData().salePayments(r.getInt(1));
             require(saved.size() == 2, "Reopened mixed sale lost payment entries");
             require(
                     saved.stream()

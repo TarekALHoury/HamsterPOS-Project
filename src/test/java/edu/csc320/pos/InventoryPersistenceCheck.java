@@ -1,7 +1,11 @@
 package edu.csc320.pos;
 
-import static edu.csc320.pos.InventoryStore.*;
-import static edu.csc320.pos.Models.*;
+import static edu.csc320.pos.common.Models.*;
+import static edu.csc320.pos.stock.InventoryStore.*;
+
+import edu.csc320.pos.database.CheckoutData;
+import edu.csc320.pos.database.Database;
+import edu.csc320.pos.stock.InventoryStore;
 
 import java.math.BigDecimal;
 import java.nio.file.*;
@@ -57,7 +61,9 @@ public final class InventoryPersistenceCheck {
         held.discount = 1;
         store.hold(held, user);
         int id = held.id;
-        check(db.productData().productDetails(product.id()).stock() == initial, "Hold must not change stock");
+        check(
+                db.productData().productDetails(product.id()).stock() == initial,
+                "Hold must not change stock");
         db.close();
         db = new Database();
         db.initialize();
@@ -75,9 +81,12 @@ public final class InventoryPersistenceCheck {
                 user,
                 List.of(payment("CASH", "USD", "5", "5"), payment("CARD", "LBP", "268500", "3")));
         check(
-                db.cashData().stockPaymentsToday("OUT", true) == 5 && db.cashData().stockPaymentsToday("OUT", false) == 8,
+                db.cashData().stockPaymentsToday("OUT", true) == 5
+                        && db.cashData().stockPaymentsToday("OUT", false) == 8,
                 "Only register cash affects drawer; full payment reported separately");
-        check(db.productData().productDetails(product.id()).stock() == initial + 4, "Purchase increases stock");
+        check(
+                db.productData().productDetails(product.id()).stock() == initial + 4,
+                "Purchase increases stock");
         check(
                 db.productData().productDetails(product.id()).costPrice() == 0,
                 "Transaction price never overwrites Buy Price");
@@ -104,7 +113,8 @@ public final class InventoryPersistenceCheck {
                         && db.productData().productDetails(product.id()).stock() == initial + 2,
                 "Return decreases selected location");
         check(
-                db.cashData().stockPaymentsToday("IN", true) == 0 && db.cashData().stockPaymentsToday("IN", false) == 4,
+                db.cashData().stockPaymentsToday("IN", true) == 0
+                        && db.cashData().stockPaymentsToday("IN", false) == 4,
                 "External refund excluded from register");
         Ticket excess = ticket(product, 2, 2);
         excess.reason = RETURN;
@@ -128,8 +138,8 @@ public final class InventoryPersistenceCheck {
                 var r =
                         stmt.executeQuery(
                                 "SELECT (SELECT count(*) FROM orders),(SELECT count(*) FROM"
-                                    + " sale_payments),(SELECT count(*) FROM"
-                                    + " inventory_payments)")) {
+                                        + " sale_payments),(SELECT count(*) FROM"
+                                        + " inventory_payments)")) {
             r.next();
             check(
                     r.getInt(1) == 0 && r.getInt(2) == 0 && r.getInt(3) == 3,
@@ -141,14 +151,15 @@ public final class InventoryPersistenceCheck {
                         .filter(p -> p.id() == product.id())
                         .findFirst()
                         .orElseThrow();
-        db.checkoutData().completeSale(
-                user,
-                null,
-                List.of(new CartItem(fresh, 1, List.of())),
-                null,
-                List.of(payment("CASH", "USD", "100", "100")),
-                0,
-                null);
+        db.checkoutData()
+                .completeSale(
+                        user,
+                        null,
+                        List.of(new CartItem(fresh, 1, List.of())),
+                        null,
+                        List.of(payment("CASH", "USD", "100", "100")),
+                        0,
+                        null);
         check(
                 store.quantities(1).get(product.id()) == initial
                         && store.quantities(2).get(product.id()) == 1,

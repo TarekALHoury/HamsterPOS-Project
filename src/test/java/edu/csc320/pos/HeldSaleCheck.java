@@ -1,6 +1,9 @@
 package edu.csc320.pos;
 
-import static edu.csc320.pos.Models.*;
+import static edu.csc320.pos.common.Models.*;
+
+import edu.csc320.pos.common.AppState;
+import edu.csc320.pos.database.Database;
 
 import javafx.application.Platform;
 import javafx.stage.Stage;
@@ -53,7 +56,9 @@ public final class HeldSaleCheck {
                             && db.orderData().heldSales().size() == 1
                             && db.orderData().heldSales().getFirst().items() == 2,
                     "Held");
-            check(db.productData().products(true).getFirst().stock() == stock, "Holding takes no stock");
+            check(
+                    db.productData().products(true).getFirst().stock() == stock,
+                    "Holding takes no stock");
             int first = db.orderData().heldSales().getFirst().id();
             app.cart().add(new CartItem(products.get(1), 1, List.of()));
             app.retrieveSale(first);
@@ -65,12 +70,17 @@ public final class HeldSaleCheck {
             check(db.orderData().heldSales().size() == 2, "The sale on screen was held, not lost");
             app.cart().getFirst().setQuantity(3);
             app.persistCurrentTableOrder();
-            check(db.orderData().heldSales().getFirst().items() == 3, "Changes to a retrieved sale are saved");
+            check(
+                    db.orderData().heldSales().getFirst().items() == 3,
+                    "Changes to a retrieved sale are saved");
             double total = app.total();
-            db.checkoutData().completeSale(app.user(), null, app.cart(), app.orderId(), total, 0, null, "CASH");
+            db.checkoutData()
+                    .completeSale(
+                            app.user(), null, app.cart(), app.orderId(), total, 0, null, "CASH");
             app.clearOrder();
             check(
-                    db.orderData().heldSales().size() == 1 && db.productData().products(true).getFirst().stock() == stock - 3,
+                    db.orderData().heldSales().size() == 1
+                            && db.productData().products(true).getFirst().stock() == stock - 3,
                     "Paying a retrieved sale completes it once");
             app.retrieveSale(db.orderData().heldSales().getFirst().id());
             app.cart().clear();

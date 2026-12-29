@@ -1,6 +1,8 @@
 package edu.csc320.pos;
 
-import static edu.csc320.pos.Models.*;
+import static edu.csc320.pos.common.Models.*;
+
+import edu.csc320.pos.database.Database;
 
 import java.util.List;
 
@@ -30,8 +32,15 @@ public final class OrderPersistenceCheck {
                         && state.customer().name().equals("Persistence Customer"),
                 "Order discount/customer did not persist");
         double due = restored.get(0).total() - state.orderDiscount();
-        db.checkoutData().completeSale(
-                user, table, restored, id, due, state.orderDiscount(), state.customer().id());
+        db.checkoutData()
+                .completeSale(
+                        user,
+                        table,
+                        restored,
+                        id,
+                        due,
+                        state.orderDiscount(),
+                        state.customer().id());
         SaleSummary sale =
                 db.historyData().sales("Persistence Customer").stream()
                         .filter(s -> s.id() == id)

@@ -1,6 +1,10 @@
 package edu.csc320.pos;
 
-import static edu.csc320.pos.Models.*;
+import static edu.csc320.pos.common.Models.*;
+
+import edu.csc320.pos.database.CheckoutData;
+import edu.csc320.pos.database.Database;
+import edu.csc320.pos.history.OrderReversalStore;
 
 import java.util.List;
 
@@ -32,7 +36,9 @@ public class ReversalPersistenceCheck {
             require(
                     Math.abs(before - after - half.doubleValue()) < .00001,
                     "Cash refund allocation");
-            require(db.productData().productDetails(p.id()).stock() == p.stock(), "Restock quantity");
+            require(
+                    db.productData().productDetails(p.id()).stock() == p.stock(),
+                    "Restock quantity");
             boolean rejected = false;
             try {
                 new OrderReversalStore(db).reverse(id, true, true, "Cash", user);
@@ -40,7 +46,9 @@ public class ReversalPersistenceCheck {
                 rejected = true;
             }
             require(rejected, "Duplicate reversal");
-            require(db.productData().productDetails(p.id()).stock() == p.stock(), "Duplicate stock restoration");
+            require(
+                    db.productData().productDetails(p.id()).stock() == p.stock(),
+                    "Duplicate stock restoration");
             int voidId = db.checkoutData().completeSale(user, null, cart, null, payments, 0, null);
             before = db.registers().summary(db.registers().active().number()).cashUsd();
             new OrderReversalStore(db).reverse(voidId, false, false, "Card", user);
@@ -52,7 +60,9 @@ public class ReversalPersistenceCheck {
                                             - before)
                             < .00001,
                     "Card void must not deduct cash");
-            require(db.productData().productDetails(p.id()).stock() == p.stock() - 1, "No-restock void");
+            require(
+                    db.productData().productDetails(p.id()).stock() == p.stock() - 1,
+                    "No-restock void");
             var exactLbp = new java.math.BigDecimal("200000");
             var rate = new java.math.BigDecimal("90000");
             var base = exactLbp.divide(rate, 12, java.math.RoundingMode.HALF_UP);
@@ -83,7 +93,7 @@ public class ReversalPersistenceCheck {
             require(db.registers().closedRegisters().size() == 1, "Previous register");
             System.out.println(
                     "PASS: mixed refund, restock, duplicate reversal, stock and opening validation,"
-                        + " previous registers");
+                            + " previous registers");
         }
     }
 

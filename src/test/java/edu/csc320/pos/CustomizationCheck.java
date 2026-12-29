@@ -1,7 +1,13 @@
 package edu.csc320.pos;
 
-import static edu.csc320.pos.CustomizationStore.*;
-import static edu.csc320.pos.Models.*;
+import static edu.csc320.pos.common.Models.*;
+import static edu.csc320.pos.stock.CustomizationStore.*;
+
+import edu.csc320.pos.common.AppState;
+import edu.csc320.pos.database.Database;
+import edu.csc320.pos.sales.ProductOptionsPage;
+import edu.csc320.pos.stock.AddOnsPage;
+import edu.csc320.pos.stock.CustomizationStore;
 
 import javafx.application.Application;
 import javafx.scene.control.*;
@@ -55,7 +61,8 @@ public class CustomizationCheck {
             ((CheckBox) root.lookup(".check-box")).fire();
             check(!confirm.isDisabled(), "Required group accepts checkbox selection");
             CartItem item = new CartItem(p, 1, opts);
-            int order = db.orderData().saveOpenOrder(app.user(), null, List.of(item), null, 0, null);
+            int order =
+                    db.orderData().saveOpenOrder(app.user(), null, List.of(item), null, 0, null);
             store.save(
                     "Test Group",
                     new Group("Renamed Group", true, "", false),

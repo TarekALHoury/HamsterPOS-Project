@@ -1,5 +1,8 @@
 package edu.csc320.pos;
 
+import edu.csc320.pos.common.AppState;
+import edu.csc320.pos.database.Database;
+
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -27,7 +30,10 @@ public class ProductClickCheck {
                                                 db.productData().products(true).stream()
                                                         .filter(
                                                                 p ->
-                                                                        !db.addOnData().addOnsForProduct(p.id())
+                                                                        !db.addOnData()
+                                                                                        .addOnsForProduct(
+                                                                                                p
+                                                                                                        .id())
                                                                                         .isEmpty()
                                                                                 && p.stock() > 0)
                                                         .findFirst()
@@ -36,7 +42,10 @@ public class ProductClickCheck {
                                                 db.productData().products(true).stream()
                                                         .filter(
                                                                 p ->
-                                                                        db.addOnData().addOnsForProduct(p.id())
+                                                                        db.addOnData()
+                                                                                        .addOnsForProduct(
+                                                                                                p
+                                                                                                        .id())
                                                                                         .isEmpty()
                                                                                 && p.stock() > 0)
                                                         .findFirst()
@@ -49,7 +58,7 @@ public class ProductClickCheck {
                                                 || root.lookup(".product-card") != null)
                                             throw new AssertionError(
                                                     "Customization must replace the product area"
-                                                        + " without an overlay");
+                                                            + " without an overlay");
                                         if (root.lookup(".sales-cart") != cart
                                                 || !app.cart().isEmpty())
                                             throw new AssertionError(
@@ -79,7 +88,7 @@ public class ProductClickCheck {
                                         stage.close();
                                         System.out.println(
                                                 "PASS: add-on product opens customization; plain"
-                                                    + " product adds to existing cart");
+                                                        + " product adds to existing cart");
                                         Platform.exit();
                                     } catch (Throwable ex) {
                                         ex.printStackTrace();
