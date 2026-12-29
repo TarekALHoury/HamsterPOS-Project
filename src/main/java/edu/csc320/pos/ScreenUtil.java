@@ -105,10 +105,13 @@ public final class ScreenUtil {
         dialog.addEventHandler(DialogEvent.DIALOG_SHOWING,event->{
             if(pane.getProperties().putIfAbsent("hamster-header",true)==null){
                 Label brand=new Label("HAMSTER");brand.getStyleClass().add("popup-brand");
-                String heading=pane.getHeaderText()!=null?pane.getHeaderText():dialog.getTitle();
-                Label title=new Label(heading);title.getStyleClass().add("popup-title");title.setWrapText(true);
-                title.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
-                VBox header=new VBox(14,brand,title);header.setAlignment(Pos.CENTER);pane.setHeader(header);
+                String heading=pane.getHeaderText();
+                VBox header=new VBox(14,brand);header.setAlignment(Pos.CENTER);
+                if(heading!=null&&!heading.isBlank()){
+                    Label title=new Label(heading);title.getStyleClass().add("popup-title");title.setWrapText(true);
+                    title.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);header.getChildren().add(title);
+                }
+                pane.setHeader(header);
             }
             for(ButtonType type:pane.getButtonTypes()){
                 Node button=pane.lookupButton(type);
