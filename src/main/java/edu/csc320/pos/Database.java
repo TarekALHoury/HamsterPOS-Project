@@ -26,6 +26,8 @@ public class Database implements AutoCloseable {
         try{
             connection.setAutoCommit(false);
             execute("DELETE FROM product_addons WHERE product_id=?",id);
+            // Current quantities per location are not history; history rows still block the delete.
+            execute("DELETE FROM location_stock WHERE product_id=?",id);
             execute("DELETE FROM products WHERE id=?",id);
             connection.commit();
         }catch(Exception e){
