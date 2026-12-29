@@ -25,7 +25,9 @@ public final class ProductSalesReportPage {
         };
         var today=ReportDateFilter.preset("Today",LocalDate.now());
         var filter=new ReportDateFilter("Today",today,f->refresh.accept(f.period()));
-        VBox body=new VBox(12,new HBox(16,ScreenUtil.heading("Sales by Product"),filter),range,chart);
-        body.setPadding(new javafx.geometry.Insets(18));VBox.setVgrow(chart,Priority.ALWAYS);refresh.accept(today);return body;
+        filter.getStyleClass().add("dashboard-date");
+        HBox top=new HBox(12,filter,range);top.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        VBox body=new VBox(12,top,chart);
+        body.setPadding(new javafx.geometry.Insets(10,18,18,18));VBox.setVgrow(chart,Priority.ALWAYS);refresh.accept(today);return body;
     }
 }

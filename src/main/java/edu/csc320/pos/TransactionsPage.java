@@ -16,23 +16,22 @@ public final class TransactionsPage {
     private final TransactionsStore store;
     private final VBox table=new VBox();
     private final FlowPane cards=new FlowPane(12,12);
-    private final Label notice=new Label(),dates=new Label();
+    private final Label dates=new Label();
     private final TextField search=new TextField();
     private ReportDateFilter.Period period=ReportDateFilter.preset("Today",LocalDate.now());
     public TransactionsPage(AppState app){this.app=app;store=new TransactionsStore(app.db().connection());}
     public Parent view(){
-        Label description=muted("All orders, including walk-ins. Figures include completed orders only. Net and gross are after discounts. Tax is not recorded by this POS; net, gross and total charged are equal.");
         search.setPromptText("Name, phone or ticket #");search.setPrefWidth(250);
         ReportDateFilter date=new ReportDateFilter("Today",period,f->{period=f.period();refresh();},new String[]{"Today","Yesterday","This Month","This Year","Custom Date Range"});
         date.getStyleClass().add("transactions-date");
-        FlowPane filters=new FlowPane(10,10,search,date);
+        FlowPane filters=new FlowPane(12,10,search,date,dates);filters.setRowValignment(VPos.CENTER);
         ScrollPane tableScroll=new ScrollPane(table);
         tableScroll.setFitToWidth(true);tableScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.ALWAYS);
         tableScroll.setMinWidth(0);tableScroll.setPrefViewportHeight(480);
         tableScroll.getStyleClass().add("history-scroll");
-        dates.getStyleClass().add("dashboard-muted");notice.getStyleClass().add("dashboard-muted");
-        VBox body=new VBox(16,ScreenUtil.heading("Transactions"),description,filters,dates,notice,cards,tableScroll);
-        body.setPadding(new Insets(18));body.setMinWidth(0);
+        dates.getStyleClass().add("dashboard-muted");
+        VBox body=new VBox(12,filters,cards,tableScroll);
+        body.setPadding(new Insets(10,18,18,18));body.setMinWidth(0);
         table.setMinWidth(1720);
         cards.prefWrapLengthProperty().bind(body.widthProperty().subtract(36));
         ScrollPane scroll=new ScrollPane(body);scroll.setFitToWidth(true);scroll.getStyleClass().add("history-scroll");
@@ -46,7 +45,6 @@ public final class TransactionsPage {
             var rows=store.rows(new Filter(period,search.getText().trim(),null,null,null,null,null));
             renderRows(rows);
             Summary summary=TransactionsStore.summarize(rows);
-            notice.setText(summary.active()>0?summary.active()+" active orders listed below are excluded from these figures.":"Completed orders only; refunded and voided orders are excluded from these figures.");
             cards.getChildren().setAll(card("Transactions",Long.toString(summary.count()),"Completed orders"),
                 card("Net sales",money(summary.sales()),"After discounts, excluding tax"),
                 card("Gross sales",money(summary.sales()),"After discounts, including tax"),
@@ -54,7 +52,7 @@ public final class TransactionsPage {
                 card("Average order value",money(summary.average()),"Net sales ÷ completed orders"),
                 card("Discounts",money(summary.discounts()),"Completed order discounts"),
                 card("Total charged",money(summary.sales()),"Completed orders after discounts"));
-        }catch(Exception ex){table.getChildren().clear();cards.getChildren().clear();notice.setText("");ScreenUtil.error("Could not load transactions",ex.getMessage());}
+        }catch(Exception ex){table.getChildren().clear();cards.getChildren().clear();ScreenUtil.error("Could not load transactions",ex.getMessage());}
     }
     private VBox card(String title,String value,String detail){
         Label amount=new Label(value);amount.getStyleClass().add("report-number");amount.setWrapText(true);
