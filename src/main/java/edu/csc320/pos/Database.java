@@ -70,6 +70,8 @@ public class Database implements AutoCloseable {
             addColumnIfMissing("orders","payment_amount","REAL");
             addColumnIfMissing("orders","change_amount","REAL");
             addColumnIfMissing("order_items","discount","REAL NOT NULL DEFAULT 0");
+            addColumnIfMissing("products","max_stock","INTEGER");
+            addColumnIfMissing("products","oversell","TEXT NOT NULL DEFAULT 'DEFAULT'");
             try(Statement s=connection.createStatement()){s.executeUpdate("UPDATE categories SET display_order=id WHERE display_order=0");}
             seedData();
             execute("CREATE TABLE IF NOT EXISTS order_reversals(order_id INTEGER PRIMARY KEY REFERENCES orders(id),kind TEXT NOT NULL,register_id INTEGER NOT NULL,cash REAL NOT NULL,card REAL NOT NULL,restocked INTEGER NOT NULL,method TEXT NOT NULL,created_at TEXT NOT NULL)");
@@ -275,8 +277,8 @@ public class Database implements AutoCloseable {
                 p.setInt(1,previousRevision==0?orderId:previousRevision);try(ResultSet r=p.executeQuery()){while(r.next())if(r.getBoolean(3))changes.merge(r.getInt(1),r.getInt(2),Integer::sum);}}
             for(CartItem item:corrected)if(item.product().trackStock())changes.merge(item.product().id(),-item.quantity(),Integer::sum);
             for(var entry:changes.entrySet())if(entry.getValue()!=0){
-                try(PreparedStatement p=connection.prepareStatement("UPDATE products SET stock=stock+? WHERE id=? AND stock+?>=0")){
-                    p.setInt(1,entry.getValue());p.setInt(2,entry.getKey());p.setInt(3,entry.getValue());
+                try(PreparedStatement p=connection.prepareStatement("UPDATE products SET stock=stock+? WHERE id=? AND (?>=0 OR stock+?>=0)")){
+                    p.setInt(1,entry.getValue());p.setInt(2,entry.getKey());p.setInt(3,canOversell(entry.getKey())?0:entry.getValue());p.setInt(4,entry.getValue());
                     if(p.executeUpdate()!=1)throw new IllegalStateException("Not enough stock to correct this ticket.");}
                 execute("INSERT INTO inventory_movements(product_id,change_amount,reason,created_at) VALUES(?,?,?,?)",entry.getKey(),entry.getValue(),"Ticket #"+orderId+" correction",now());
             }
@@ -304,9 +306,18 @@ public class Database implements AutoCloseable {
         for(var entry:quantities.entrySet()){
             ProductDetails product=productDetails(entry.getKey());
             if(product==null||!product.active())throw new IllegalArgumentException("Product is no longer available.");
-            if(product.trackStock()&&entry.getValue()>product.stock())
+            if(product.trackStock()&&entry.getValue()>product.stock()&&!canOversell(entry.getKey()))
                 throw new IllegalArgumentException(product.name()+": only "+product.stock()+" in stock; requested "+entry.getValue()+". Reduce the quantity.");
         }
+    }
+    /** Allow always sells past zero, Block never does, Default follows the "Oversell all" switch. */
+    public boolean canOversell(int productId){
+        try(PreparedStatement p=connection.prepareStatement("SELECT oversell FROM products WHERE id=?")){
+            p.setInt(1,productId);try(ResultSet r=p.executeQuery()){
+                if(!r.next())return false;
+                return switch(r.getString(1)){case "ALLOW"->true;case "BLOCK"->false;default->"true".equals(setting("oversell_all"));};
+            }
+        }catch(SQLException e){throw failure(e);}
     }
     public void saveSetting(String key,String value){
         if(key.equals("opening_cash")){

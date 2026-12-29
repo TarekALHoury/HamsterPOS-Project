@@ -84,3 +84,8 @@
 .product-delete { -fx-background-color: #452b35; }
 .product-delete:hover { -fx-background-color: #5a3441; }
 .trash-icon { -fx-stroke: #f0808e; }
+.stock-table { -fx-background-color: #272730; -fx-border-color: #4b4057; }
+.stock-header { -fx-border-color: transparent transparent #4b4057 transparent; }
+.stock-row { -fx-border-color: transparent transparent #3b3345 transparent; }
+.stock-row:edited { -fx-background-color: #33283f; }
+.stock-more > .label { -fx-text-fill: #ededf4; }

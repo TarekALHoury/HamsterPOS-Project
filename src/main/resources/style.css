@@ -526,3 +526,21 @@
 .product-delete { -fx-background-color: #fce9ec; -fx-background-radius: 9; -fx-padding: 9 11; }
 .product-delete:hover { -fx-background-color: #f7d4da; }
 .trash-icon { -fx-fill: transparent; -fx-stroke: #c52d42; -fx-stroke-width: 2; -fx-stroke-line-cap: round; -fx-stroke-line-join: round; }
+
+/* Current stock */
+.stock-table { -fx-background-color: white; -fx-background-radius: 14; -fx-border-color: #e2dce9; -fx-border-radius: 14; -fx-padding: 6 10; }
+.stock-header { -fx-padding: 10 18 10 10; -fx-border-color: transparent transparent #e5dfec transparent; -fx-font-weight: bold; }
+.stock-row { -fx-padding: 8 10; -fx-min-height: 58; -fx-border-color: transparent transparent #eeeaf2 transparent; }
+.stock-row:edited { -fx-background-color: #f7f2fd; }
+.stock-low, .stock-over { -fx-background-color: #d12a2a; -fx-background-radius: 8; -fx-padding: 3 9; -fx-font-size: 11px; }
+.stock-row .stock-low, .stock-row .stock-over { -fx-text-fill: white; }
+.stock-over { -fx-background-color: #c26a00; }
+.stock-more { -fx-background-color: transparent; -fx-font-weight: bold; -fx-padding: 0; }
+.stock-more > .label { -fx-padding: 6 8; -fx-text-fill: #29232f; -fx-font-size: 18px; }
+.stock-action { -fx-padding: 8 10; }
+.stock-more > .arrow-button { -fx-padding: 0; }
+.stock-more > .arrow-button > .arrow { -fx-padding: 0; -fx-shape: null; }
+.switch { -fx-background-color: transparent; -fx-padding: 0; -fx-cursor: hand; }
+.switch-track { -fx-min-width: 40; -fx-max-width: 40; -fx-min-height: 22; -fx-max-height: 22; -fx-background-color: #cfc9d6; -fx-background-radius: 11; -fx-padding: 3; }
+.switch:selected .switch-track { -fx-background-color: #9b24f5; }
+.switch-knob { -fx-fill: white; }
