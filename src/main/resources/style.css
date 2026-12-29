@@ -544,3 +544,13 @@
 .switch-track { -fx-min-width: 40; -fx-max-width: 40; -fx-min-height: 22; -fx-max-height: 22; -fx-background-color: #cfc9d6; -fx-background-radius: 11; -fx-padding: 3; }
 .switch:selected .switch-track { -fx-background-color: #9b24f5; }
 .switch-knob { -fx-fill: white; }
+
+/* Sales profit */
+.profit-card { -fx-background-color: white; -fx-background-radius: 12; -fx-border-color: #e2dce9; -fx-border-radius: 12; -fx-padding: 10 14; }
+.profit-value { -fx-font-size: 22px; -fx-font-weight: bold; }
+.profit-card .profit-discount { -fx-text-fill: #c26a00; }
+.profit-card .profit-gain { -fx-text-fill: #2e9b47; }
+.profit-card .profit-loss { -fx-text-fill: #d12a2a; }
+.profit-note { -fx-font-size: 11px; -fx-text-fill: #77717f; }
+.profit-view { -fx-background-color: white; -fx-background-radius: 0; -fx-border-color: #e2dce9; -fx-border-width: 0 0 2 0; -fx-padding: 9; -fx-cursor: hand; }
+.profit-view:selected { -fx-background-color: #f4eefb; -fx-border-color: #6a1b9a; -fx-text-fill: #6a1b9a; }

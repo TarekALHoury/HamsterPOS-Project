@@ -89,3 +89,7 @@
 .stock-row { -fx-border-color: transparent transparent #3b3345 transparent; }
 .stock-row:edited { -fx-background-color: #33283f; }
 .stock-more > .label { -fx-text-fill: #ededf4; }
+.profit-card { -fx-background-color: #272730; -fx-border-color: #4b4057; }
+.profit-note { -fx-text-fill: #aaa5b5; }
+.profit-view { -fx-background-color: #272730; -fx-border-color: #4b4057; }
+.profit-view:selected { -fx-background-color: #33283f; -fx-border-color: #b65cff; -fx-text-fill: #d9aaff; }
