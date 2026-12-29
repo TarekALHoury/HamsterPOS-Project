@@ -166,7 +166,6 @@
 .discount-mode:selected { -fx-background-color: #9229ef; -fx-text-fill: white; }
 .discount-amount { -fx-min-height: 95; -fx-max-width: infinity; -fx-alignment: center; -fx-background-color: #eeebf2; -fx-background-radius: 14; -fx-font-size: 40px; -fx-font-weight: 900; }
 .discount-key { -fx-min-width: 104; -fx-min-height: 104; -fx-max-width: 104; -fx-max-height: 104; -fx-background-radius: 60; -fx-border-radius: 60; -fx-background-color: linear-gradient(to bottom right, #b26bff, #8d21f4); -fx-border-color: #441178; -fx-text-fill: white; -fx-font-size: 27px; -fx-font-weight: 800; -fx-effect: dropshadow(gaussian, rgba(25,10,40,.35), 7, 0, 0, 4); }
-.customer-dialog .list-view { -fx-min-height: 260; }
 .confirm-card { -fx-padding: 24; }
 .popup-card, .hamster-dialog { -fx-background-color: white; -fx-background-radius: 28; -fx-padding: 30; -fx-effect: dropshadow(gaussian,rgba(0,0,0,.3),24,0,0,8); }
 .popup-brand { -fx-text-fill: #9229ef; -fx-font-size: 28; -fx-font-weight: bold; }
@@ -573,3 +572,19 @@
 .table-card.table-card-sent { -fx-background-color: #d12a2a; -fx-border-color: #d12a2a; }
 .table-card.table-card-sent.table-card-selected { -fx-background-color: #9b24f5; -fx-border-color: #6f0fb4; }
 .floor-table.floor-table-selected.table-card-sent { -fx-border-color: #9b24f5; }
+
+/* Assign customer */
+.customer-card { -fx-background-color: white; -fx-background-radius: 20; -fx-padding: 22; -fx-effect: dropshadow(gaussian, rgba(0,0,0,.3), 24, 0, 0, 8); }
+.customer-title { -fx-font-size: 22px; -fx-font-weight: bold; }
+.customer-close { -fx-background-color: #f1eef5; -fx-background-radius: 50; -fx-min-width: 34; -fx-min-height: 34; -fx-max-width: 34; -fx-max-height: 34; -fx-padding: 0; -fx-cursor: hand; }
+.customer-list, .customer-list:focused { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 0; -fx-background-insets: 0; }
+.customer-list .list-cell, .customer-list .list-cell:filled:selected, .customer-list .list-cell:odd { -fx-background-color: transparent; -fx-padding: 0 0 8 0; }
+.customer-row { -fx-background-color: white; -fx-background-radius: 12; -fx-border-color: #e6e1ec; -fx-border-radius: 12; -fx-border-width: 1.5; -fx-padding: 10 14; -fx-cursor: hand; }
+.customer-list .list-cell:selected .customer-row { -fx-background-color: #f4eefb; -fx-border-color: #9b24f5; }
+.customer-avatar { -fx-background-color: #ede3fb; -fx-background-radius: 50; -fx-min-width: 40; -fx-min-height: 40; -fx-max-width: 40; -fx-max-height: 40; -fx-alignment: center; -fx-text-fill: #6a1b9a; -fx-font-weight: bold; }
+.customer-list .list-cell:selected .customer-avatar { -fx-background-color: #9b24f5; -fx-text-fill: white; }
+.customer-row .customer-name { -fx-font-weight: bold; -fx-text-fill: #29232f; }
+.customer-row .customer-phone { -fx-font-size: 12px; -fx-text-fill: #77717f; }
+.customer-row .customer-tag { -fx-background-color: #9b24f5; -fx-background-radius: 8; -fx-padding: 3 8; -fx-font-size: 11px; -fx-text-fill: white; }
+.customer-add { -fx-background-color: transparent; -fx-border-color: #c9a7ee; -fx-border-style: segments(5, 4); -fx-border-radius: 12; -fx-text-fill: #7b1fc9; -fx-font-weight: bold; -fx-padding: 11; -fx-cursor: hand; }
+.customer-remove { -fx-background-color: transparent; -fx-text-fill: #c52d42; -fx-padding: 8 4; -fx-cursor: hand; }

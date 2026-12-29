@@ -96,3 +96,9 @@
 .settings-badge { -fx-background-color: #33283f; }
 .settings-example { -fx-background-color: #33283f; -fx-text-fill: #d9aaff; }
 .held-row { -fx-background-color: #272730; -fx-border-color: #4b4057; }
+.customer-card, .customer-row { -fx-background-color: #272730; }
+.customer-row { -fx-border-color: #4b4057; }
+.customer-close { -fx-background-color: #3b3345; }
+.customer-row .customer-name { -fx-text-fill: #ededf4; }
+.customer-row .customer-phone { -fx-text-fill: #aaa5b5; }
+.customer-list .list-cell:selected .customer-row { -fx-background-color: #33283f; -fx-border-color: #b65cff; }
