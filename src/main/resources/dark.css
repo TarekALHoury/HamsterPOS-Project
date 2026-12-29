@@ -81,3 +81,6 @@
 .dashboard .axis { -fx-tick-label-fill: #d5c9df; }
 .customization-dialog .choice-card, .customization-dialog .setting-row { -fx-background-color: #302b38; -fx-border-color: #51465e; }
 .customization-dialog .choice-card:selected { -fx-background-color: #3d2c50; -fx-border-color: #af72e6; }
+.product-delete { -fx-background-color: #452b35; }
+.product-delete:hover { -fx-background-color: #5a3441; }
+.trash-icon { -fx-stroke: #f0808e; }

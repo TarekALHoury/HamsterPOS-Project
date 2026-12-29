@@ -523,3 +523,6 @@
 .customization-dialog .setting-row .check-box:selected .mark { -fx-background-color: white; }
 .customization-dialog .dialog-close { -fx-background-color: transparent; -fx-font-size: 22px; -fx-padding: 0 8; }
 .customization-dialog .dialog-close:hover { -fx-background-color: #f0ecf5; }
+.product-delete { -fx-background-color: #fce9ec; -fx-background-radius: 9; -fx-padding: 9 11; }
+.product-delete:hover { -fx-background-color: #f7d4da; }
+.trash-icon { -fx-fill: transparent; -fx-stroke: #c52d42; -fx-stroke-width: 2; -fx-stroke-line-cap: round; -fx-stroke-line-join: round; }

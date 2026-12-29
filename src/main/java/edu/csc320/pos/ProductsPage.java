@@ -54,7 +54,9 @@ public class ProductsPage {
         GridPane grid=new GridPane();grid.setHgap(16);grid.setVgap(12);ColumnConstraints labelColumn=new ColumnConstraints(140);ColumnConstraints fieldColumn=new ColumnConstraints();fieldColumn.setHgrow(Priority.ALWAYS);grid.getColumnConstraints().addAll(labelColumn,fieldColumn);
         int row=0;addField(grid,row++,"Product Name *",name);addField(grid,row++,"Description",description);addField(grid,row++,"Category *",category);addField(grid,row++,"Barcode",barcode);addField(grid,row++,"Sell Price *",sellingPrice);addField(grid,row++,"Buy Price",costPrice);addField(grid,row++,"Stock",new VBox(7,trackStock,stockQuantity));addField(grid,row++,"Status",active);addField(grid,row++,"Option Groups",optionGroups);
         Button cancel=new Button("Cancel");cancel.setOnAction(e->cancel());ScreenUtil.addSubtleHover(cancel);Button save=ScreenUtil.primary("Save Product");save.setOnAction(e->save());
-        Button delete=new Button("Delete Product");
+        Button delete=new Button();
+        javafx.scene.shape.SVGPath bin=new javafx.scene.shape.SVGPath();bin.setContent("M3 5 H19 M7 5 V2 H15 V5 M5 5 L6 20 H16 L17 5 M9 8 V17 M13 8 V17");bin.getStyleClass().add("trash-icon");
+        delete.setGraphic(bin);delete.getStyleClass().add("product-delete");delete.setAccessibleText("Delete product");delete.setTooltip(new Tooltip("Delete product"));ScreenUtil.addSubtleHover(delete);
         delete.disableProperty().bind(productList.getSelectionModel().selectedItemProperty().isNull());
         delete.setOnAction(e->{
             ProductDetails target=selectedProduct;if(target==null)return;
@@ -63,8 +65,9 @@ public class ProductsPage {
                 catch(Exception ex){ScreenUtil.error("Could not delete product",ex.getMessage());}
             });
         });
-        Region actionsGap=new Region();HBox.setHgrow(actionsGap,Priority.ALWAYS);HBox actions=new HBox(10,delete,actionsGap,cancel,save);actions.setAlignment(Pos.CENTER_RIGHT);
-        Label formTitle=ScreenUtil.heading("Product Details");
+        Region actionsGap=new Region();HBox.setHgrow(actionsGap,Priority.ALWAYS);HBox actions=new HBox(10,actionsGap,cancel,save);actions.setAlignment(Pos.CENTER_RIGHT);
+        Region titleGap=new Region();HBox.setHgrow(titleGap,Priority.ALWAYS);
+        HBox formTitle=new HBox(10,ScreenUtil.heading("Product Details"),titleGap,delete);formTitle.setAlignment(Pos.CENTER_LEFT);
         HBox detailsArea=new HBox(24,grid,imageArea);HBox.setHgrow(grid,Priority.ALWAYS);detailsArea.setAlignment(Pos.TOP_LEFT);
         VBox form=new VBox(18,formTitle,new Separator(),detailsArea,actions);form.getStyleClass().add("management-form");form.setMaxWidth(900);
         ScrollPane formScroll=new ScrollPane(form);formScroll.setFitToWidth(true);formScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);formScroll.getStyleClass().add("management-form-scroll");
