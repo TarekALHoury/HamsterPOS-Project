@@ -119,13 +119,13 @@ public final class ScreenUtil {
             }
             for(ButtonType type:pane.getButtonTypes()){
                 Node button=pane.lookupButton(type);
-                button.setMinWidth(220);
-                button.setPrefWidth(220);
+                if(button instanceof Button b){
+                    b.setMinWidth(220);
+                    b.setPrefWidth(220);
+                }
                 boolean secondary=type.getButtonData().isCancelButton();
                 button.getStyleClass().add(secondary?"popup-secondary":destructive(type.getText()+" "+dialog.getTitle())?"popup-danger":"popup-primary");
             }
-            Node buttonBar=pane.lookup(".button-bar");
-            if(buttonBar instanceof ButtonBar bar)bar.setAlignment(Pos.CENTER);
         });
     }
     public static <T> Dialog<T> styledDialog(){Dialog<T> dialog=new Dialog<>();styleDialog(dialog);return dialog;}
