@@ -173,6 +173,11 @@ public final class Database implements AutoCloseable {
                             + " NULL,method TEXT NOT NULL,created_at TEXT NOT NULL)");
             addColumnIfMissing("order_reversals", "reason", "TEXT");
             addColumnIfMissing("order_reversals", "user_id", "INTEGER REFERENCES users(id)");
+            execute(
+                    "CREATE TABLE IF NOT EXISTS cash_payouts(order_id INTEGER NOT NULL REFERENCES"
+                            + " orders(id),kind TEXT NOT NULL CHECK(kind IN ('CHANGE','REFUND')),"
+                            + "usd TEXT NOT NULL,lbp TEXT NOT NULL,rate TEXT NOT NULL,PRIMARY"
+                            + " KEY(order_id,kind))");
             new InventoryStore(this).initialize();
             new CustomizationStore(this).initialize();
             new RegisterStore(this).initialize();
@@ -315,6 +320,11 @@ public final class Database implements AutoCloseable {
     /** Paid tickets, refunds and voids. */
     public HistoryData historyData() {
         return new HistoryData(this);
+    }
+
+    /** Currencies handed out as change and refunds. */
+    public PayoutData payoutData() {
+        return new PayoutData(this);
     }
 
     /** Today's cash totals. */

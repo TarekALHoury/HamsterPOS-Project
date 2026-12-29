@@ -3,8 +3,11 @@ package edu.csc320.pos.sales;
 import static edu.csc320.pos.common.Models.*;
 
 import edu.csc320.pos.common.AppState;
+import edu.csc320.pos.common.CashPayout;
+import edu.csc320.pos.common.PayoutFields;
 import edu.csc320.pos.common.ScreenUtil;
 import edu.csc320.pos.database.CheckoutData;
+import edu.csc320.pos.database.PayoutData;
 
 import javafx.beans.binding.Bindings;
 import javafx.geometry.*;
@@ -38,6 +41,7 @@ public class CheckoutPage {
     private boolean inputLbp;
     private boolean replaceOnNextKey;
     private boolean cardPayment, completing;
+    private PayoutFields changeGiven;
     private StackPane host, overlay;
     private Double inventoryTotal;
     private String paymentContext = "Sale Payment";
@@ -113,22 +117,31 @@ public class CheckoutPage {
             register.setOnAction(e -> registerSelection.accept(register.isSelected()));
             methodList.getChildren().add(register);
         }
+        changeGiven =
+                new PayoutFields("Change handed out", currency.usdEnabled(), currency.lbpEnabled());
+        changeGiven.validProperty().addListener((o, a, b) -> refresh());
         VBox due = amounts(total());
         HBox dueRow = row("Amount Due", due);
         dueRow.getStyleClass().add("payment-total");
         HBox changeRow = row(balanceTitle, change);
         changeRow.getStyleClass().add("payment-total");
-        Region summarySpace = new Region();
-        VBox.setVgrow(summarySpace, Priority.ALWAYS);
+        // Many split payments scroll, so they never push the Pay buttons off the window.
+        ScrollPane enteredPayments = new ScrollPane(paymentLines);
+        enteredPayments.setFitToWidth(true);
+        enteredPayments.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        enteredPayments.getStyleClass().add("payments-scroll");
+        enteredPayments.setMinHeight(40);
+        enteredPayments.setPrefHeight(40);
+        VBox.setVgrow(enteredPayments, Priority.ALWAYS);
         VBox summary =
                 new VBox(
-                        20,
+                        12,
                         dueRow,
                         new Separator(),
-                        paymentLines,
-                        summarySpace,
+                        enteredPayments,
                         new Separator(),
-                        changeRow);
+                        changeRow,
+                        changeGiven);
         summary.getStyleClass().add("payment-summary");
         VBox.setVgrow(summary, Priority.ALWAYS);
         quick = new GridPane();
@@ -465,6 +478,12 @@ public class CheckoutPage {
         balanceTitle.setText(balance.signum() < 0 ? "Change Due" : "Remaining Due");
         change.getChildren().setAll(amounts(balance.abs().doubleValue()));
         renderPayments();
+        // Sales with cash change must say which currency was handed back.
+        boolean owesChange =
+                inventoryCompleted == null && CashPayout.needed(balance.negate(), rate());
+        changeGiven.setVisible(owesChange);
+        changeGiven.setManaged(owesChange);
+        if (owesChange) changeGiven.setDue(balance.negate(), rate());
         addPayment.setDisable(
                 completing
                         || entered().signum() <= 0
@@ -475,7 +494,8 @@ public class CheckoutPage {
         pay.setDisable(
                 completing
                         || (payments.isEmpty() && !(inventoryTotal != null && due().signum() == 0))
-                        || balance.signum() > 0);
+                        || balance.signum() > 0
+                        || (owesChange && !changeGiven.validProperty().get()));
         print.setDisable(pay.isDisabled());
     }
 
@@ -496,6 +516,8 @@ public class CheckoutPage {
                 return;
             }
             BigDecimal cashChange = paid().subtract(due()).max(BigDecimal.ZERO);
+            CashPayout handedBack =
+                    CashPayout.needed(cashChange, rate()) ? changeGiven.value() : null;
             int id =
                     app.db()
                             .checkoutData()
@@ -506,7 +528,8 @@ public class CheckoutPage {
                                     app.orderId(),
                                     List.copyOf(payments),
                                     app.orderDiscount(),
-                                    app.customer() == null ? null : app.customer().id());
+                                    app.customer() == null ? null : app.customer().id(),
+                                    handedBack);
             VBox receipt = receiptRequested ? receipt(id, cashChange.doubleValue()) : null;
             host.getChildren().remove(overlay);
             app.clearOrder();
@@ -546,6 +569,10 @@ public class CheckoutPage {
                         new Separator(),
                         row("Total", amounts(app.total())),
                         row("Change", amounts(cashChange)));
+        var given = app.db().payoutData().find(id, PayoutData.Kind.CHANGE);
+        if (given != null)
+            receipt.getChildren()
+                    .add(row("Change handed out", new Label(given.payout().describe())));
         Button done = ScreenUtil.primary("Return to tables");
         done.setOnAction(e -> app.showTables());
         receipt.getChildren().add(done);

@@ -2,6 +2,8 @@ package edu.csc320.pos.database;
 
 import static edu.csc320.pos.common.Models.*;
 
+import edu.csc320.pos.common.CashPayout;
+
 import java.sql.*;
 import java.util.*;
 
@@ -140,6 +142,19 @@ public final class CheckoutData {
         }
     }
 
+    /** Saves a sale without recording which currency the change was given in. */
+    public int completeSale(
+            User user,
+            DiningTable table,
+            List<CartItem> cart,
+            Integer orderId,
+            List<SalePayment> payments,
+            double orderDiscount,
+            Integer customerId) {
+        return completeSale(
+                user, table, cart, orderId, payments, orderDiscount, customerId, (CashPayout) null);
+    }
+
     /**
      * Used by the Pay screen. Checks the payments cover the total, saves the sale, takes the stock
      * and frees the table, all in one transaction so it either fully happens or not at all.
@@ -151,7 +166,8 @@ public final class CheckoutData {
             Integer orderId,
             List<SalePayment> payments,
             double orderDiscount,
-            Integer customerId) {
+            Integer customerId,
+            CashPayout changeGiven) {
         db.productData().validateStock(cart);
         if (cart.isEmpty() || payments.isEmpty())
             throw new IllegalArgumentException("Add a payment to complete the sale.");
@@ -240,6 +256,14 @@ public final class CheckoutData {
                 }
                 p.executeBatch();
             }
+            if (changeGiven != null)
+                db.payoutData()
+                        .record(
+                                id,
+                                PayoutData.Kind.CHANGE,
+                                changeGiven,
+                                paid.subtract(due),
+                                payments.get(0).exchangeRate());
             for (CartItem i : cart)
                 if (i.product().trackStock()) {
                     db.execute(

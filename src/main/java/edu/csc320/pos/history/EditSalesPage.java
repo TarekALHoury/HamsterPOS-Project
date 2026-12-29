@@ -3,9 +3,12 @@ package edu.csc320.pos.history;
 import static edu.csc320.pos.common.Models.*;
 
 import edu.csc320.pos.common.AppState;
+import edu.csc320.pos.common.CashPayout;
+import edu.csc320.pos.common.PayoutFields;
 import edu.csc320.pos.common.ScreenUtil;
 import edu.csc320.pos.database.CheckoutData;
 import edu.csc320.pos.database.HistoryData;
+import edu.csc320.pos.database.PayoutData;
 import edu.csc320.pos.maintenance.MaintenanceStore;
 import edu.csc320.pos.stock.CustomizationStore;
 
@@ -23,6 +26,7 @@ import javafx.scene.layout.*;
 import javafx.scene.shape.SVGPath;
 import javafx.scene.transform.Scale;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -464,7 +468,7 @@ public class EditSalesPage {
                                             + " order_id=?")) {
                 p.setInt(1, sale.id());
                 try (var r = p.executeQuery()) {
-                    if (r.next())
+                    if (r.next()) {
                         receipt.getChildren()
                                 .add(
                                         wrapped(
@@ -478,6 +482,14 @@ public class EditSalesPage {
                                                         + (r.getBoolean(4)
                                                                 ? "Items restocked"
                                                                 : "Items not restocked")));
+                        receipt.getChildren()
+                                .addAll(
+                                        payoutLines(
+                                                sale.id(),
+                                                PayoutData.Kind.REFUND,
+                                                r.getDouble(2),
+                                                "Refund handed out"));
+                    }
                 }
             }
             for (SaleLine line : lines) {
@@ -573,6 +585,14 @@ public class EditSalesPage {
             if (totals.change() != null)
                 receipt.getChildren()
                         .add(amountRow(new Label("Change (USD base)"), app.usd(totals.change())));
+            if (totals.change() != null)
+                receipt.getChildren()
+                        .addAll(
+                                payoutLines(
+                                        sale.id(),
+                                        PayoutData.Kind.CHANGE,
+                                        totals.change(),
+                                        "Change handed out"));
             ScrollPane scroll = new ScrollPane(receipt);
             scroll.setFitToWidth(true);
             scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -694,6 +714,40 @@ public class EditSalesPage {
         return row;
     }
 
+    /**
+     * The currencies handed out. If they were not recorded, says so and shows the pound equivalent
+     * only as an estimate.
+     */
+    private List<javafx.scene.Node> payoutLines(
+            int orderId, PayoutData.Kind kind, double usdDue, String title) {
+        var recorded = app.db().payoutData().find(orderId, kind);
+        if (recorded != null)
+            return List.of(
+                    amountRow(
+                            new Label(title + " (USD)"),
+                            app.usd(recorded.payout().usd().doubleValue())),
+                    amountRow(
+                            new Label(title + " (LBP)"),
+                            String.format(Locale.US, "%,.0f LBP", recorded.payout().lbp())));
+        BigDecimal saved = app.db().payoutData().savedRate(orderId);
+        BigDecimal rate = saved != null ? saved : currentRate();
+        if (!CashPayout.needed(BigDecimal.valueOf(usdDue), rate)) return List.of();
+        return List.of(
+                wrapped(title + ": currency unknown (not recorded)"),
+                muted(
+                        String.format(
+                                Locale.US,
+                                "Estimate only, not a recorded payout: about %,.0f LBP at the %s"
+                                        + " rate",
+                                usdDue * rate.doubleValue(),
+                                saved != null ? "ticket's saved" : "current")));
+    }
+
+    /** Today's exchange rate, used only for tickets that did not save one. */
+    private BigDecimal currentRate() {
+        return BigDecimal.valueOf(app.currencySettings().usdToLbp());
+    }
+
     /** Refund or void: asks for payout method, restock and reason, then confirms. */
     private void confirmAction(
             SaleSummary sale,
@@ -727,6 +781,33 @@ public class EditSalesPage {
                         new Label("Inventory:"),
                         stock);
         if (!reason.getItems().isEmpty()) fields.getChildren().addAll(new Label("Reason:"), reason);
+        PayoutFields handedOut = new PayoutFields("Cash to hand back", true, true);
+        handedOut.setDisable(true);
+        fields.getChildren().add(handedOut);
+        BigDecimal saved = app.db().payoutData().savedRate(sale.id());
+        BigDecimal rate = saved != null ? saved : currentRate();
+        if (saved == null)
+            fields.getChildren().add(muted("No rate was saved with this ticket; using today's."));
+        // The cash part depends on the chosen method, so the boxes follow it.
+        double[] cashDue = {0};
+        method.valueProperty()
+                .addListener(
+                        (o, a, chosen) -> {
+                            try {
+                                cashDue[0] =
+                                        new OrderReversalStore(app.db())
+                                                .split(sale.id(), chosen)
+                                                .cash();
+                            } catch (Exception ex) {
+                                cashDue[0] = 0;
+                                ScreenUtil.error("Choose another method", ex.getMessage());
+                            }
+                            BigDecimal due =
+                                    BigDecimal.valueOf(cashDue[0])
+                                            .setScale(6, java.math.RoundingMode.HALF_UP);
+                            handedOut.setDisable(!CashPayout.needed(due, rate));
+                            handedOut.setDue(due, rate);
+                        });
         choice.getDialogPane().setContent(fields);
         choice.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, ButtonType.OK);
         choice.getDialogPane()
@@ -736,6 +817,7 @@ public class EditSalesPage {
                         method.valueProperty()
                                 .isNull()
                                 .or(stock.valueProperty().isNull())
+                                .or(handedOut.validProperty().not())
                                 .or(
                                         reason.valueProperty()
                                                 .isNull()
@@ -743,11 +825,13 @@ public class EditSalesPage {
                                                         javafx.beans.binding.Bindings.isNotEmpty(
                                                                 reason.getItems()))));
         if (choice.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
+        CashPayout payout = handedOut.isDisabled() ? null : handedOut.value();
         ScreenUtil.confirmInApp(
                 refund ? "Refund order?" : "Void order?",
                 (refund ? "Refund order #" : "Void order #")
                         + sale.id()
-                        + (refund ? " in full?" : "? The audit record will be preserved."),
+                        + (refund ? " in full?" : "? The audit record will be preserved.")
+                        + (payout == null ? "" : " Hand back " + payout.describe() + "."),
                 refund ? "Refund" : "Void",
                 () -> {
                     refundButton.setDisable(true);
@@ -760,7 +844,9 @@ public class EditSalesPage {
                                         stock.getSelectionModel().getSelectedIndex() == 0,
                                         method.getValue(),
                                         app.user(),
-                                        Objects.toString(reason.getValue(), ""));
+                                        Objects.toString(reason.getValue(), ""),
+                                        payout,
+                                        rate);
                         host.getChildren().remove(overlay);
                         if (externalRefresh != null) externalRefresh.run();
                         else load();

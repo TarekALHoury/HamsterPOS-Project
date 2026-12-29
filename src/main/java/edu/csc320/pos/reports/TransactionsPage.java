@@ -299,7 +299,7 @@ public final class TransactionsPage {
                                         .add(
                                                 muted(
                                                         "* Price not saved with this sale; today's"
-                                                            + " price."));
+                                                                + " price."));
                             if (index == 1)
                                 details.getChildren().add(muted("No receipt items recorded."));
                         } catch (Exception ex) {

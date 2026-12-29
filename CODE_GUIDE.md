@@ -64,6 +64,7 @@ A fast sale has no table. It can be put on hold (`AppState.holdSale`) and brough
 | Options and add-ons popup | `sales/ProductOptionsPage.java`, `sales/CustomizationOptionCard.java` |
 | Payment and receipt | `sales/CheckoutPage.java`, `database/CheckoutData.java` |
 | Customer popup | `sales/CustomerDialog.java`, `database/CustomerData.java` |
+| Change and refund currencies (USD/LBP) | `common/CashPayout.java`, `common/PayoutFields.java`, `database/PayoutData.java` |
 | Discount popup | `sales/DiscountDialog.java` |
 | Totals and discount math on screen | `common/AppState.java`, `common/Models.java` |
 | Edit, refund or void an old sale | `history/EditSalesPage.java`, `history/OrderReversalStore.java` |
@@ -92,6 +93,7 @@ A fast sale has no table. It can be put on hold (`AppState.holdSale`) and brough
 | `order_reversals` | Refunds and voids |
 | `ticket_revisions`, `ticket_revision_lines` | Corrections of paid tickets |
 | `current_order_items` (view) | Each order's lines after any correction. Reports read this |
+| `cash_payouts` | USD and LBP actually handed out as change or refund |
 | `customers` | Saved customers |
 | `inventory_movements` | Each stock change |
 | `settings` | Business settings |
