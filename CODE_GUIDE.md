@@ -99,11 +99,8 @@ A fast sale has no table. It can be put on hold (`AppState.holdSale`) and brough
 | `inventory_movements` | Each stock change |
 | `settings` | Business settings |
 
-## Running and testing
+## Running
 
 ```bash
 mvn javafx:run    # start the app
-mvn test          # run the unit tests
 ```
-
-The files ending in `Check.java` under `src/test` are extra checks that write to a database in the folder they are run from. Run them from an empty folder, never from the project folder, or they will change your real data.
