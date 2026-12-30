@@ -106,11 +106,6 @@ public class ProductOptionsPage {
                                     card.setMaxWidth(width);
                                 }
                             });
-            if (meta.single() && !meta.required()) {
-                Button skip = new Button("Clear selection");
-                skip.setOnAction(e -> radioGroup.selectToggle(null));
-                group.getChildren().add(skip);
-            }
             groups.getChildren().add(group);
         }
         Button cancel = new Button("Cancel");
