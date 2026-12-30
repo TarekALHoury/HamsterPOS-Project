@@ -142,6 +142,8 @@ public class SalesPage {
     private Button backButton() {
         Button button = footerButton("Back", "M4 12 H19 M13 6 L19 12 L13 18", this::leaveFastSale);
         button.setId("sale-back");
+        // The arrow goes after the word: Back ->
+        button.setContentDisplay(ContentDisplay.RIGHT);
         return button;
     }
 
