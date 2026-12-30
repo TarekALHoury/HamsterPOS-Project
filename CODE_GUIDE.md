@@ -10,6 +10,7 @@ All code is in `src/main/java/edu/csc320/pos/`.
 | Folder | What is in it |
 |---|---|
 | `Main.java` | Starts the program |
+| `Launcher.java` | Press Run on this file to start the app from the editor |
 | `common/` | Used by every screen: app state, data records, header, popups, side menu |
 | `database/` | Everything that reads or writes the SQLite database, one file per topic |
 | `login/` | PIN sign-in |
