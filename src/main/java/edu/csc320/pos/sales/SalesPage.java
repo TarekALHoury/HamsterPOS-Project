@@ -140,7 +140,7 @@ public class SalesPage {
 
     /** Fast sale: returns to the tables. */
     private Button backButton() {
-        Button button = footerButton("Back", "M20 12 H5 M11 6 L5 12 L11 18", this::leaveFastSale);
+        Button button = footerButton("Back", "M4 12 H19 M13 6 L19 12 L13 18", this::leaveFastSale);
         button.setId("sale-back");
         return button;
     }
