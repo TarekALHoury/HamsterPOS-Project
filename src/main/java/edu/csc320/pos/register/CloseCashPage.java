@@ -106,8 +106,7 @@ public class CloseCashPage {
                         12,
                         details,
                         section("Payment details", payments),
-                        section("Tax summary", taxes),
-                        buttons);
+                        section("Tax summary", taxes));
         Button users = ScreenUtil.primary("User Wise Details");
         users.setMaxWidth(Double.MAX_VALUE);
         users.setOnAction(
@@ -126,7 +125,8 @@ public class CloseCashPage {
                         metric("Total", money(summary.total())),
                         metric("Cash in Hand", app.usd(summary.cashUsd())),
                         metric("Ticket Line Voids", summary.lineVoids()));
-        middle.getStyleClass().add("register-summary");
+        // Same card style as the boxes on both sides.
+        middle.getStyleClass().addAll("card", "register-summary");
         VBox right =
                 new VBox(
                         12,
@@ -135,13 +135,17 @@ public class CloseCashPage {
                                 amountTable("Category", store.categories(number))),
                         section("Sales by product", productTable(store.products(number))));
         HBox columns = new HBox(16, left, middle, right);
-        columns.setPadding(new Insets(20));
+        columns.setPadding(new Insets(20, 20, 12, 20));
         for (VBox box : List.of(left, middle, right)) {
             HBox.setHgrow(box, Priority.ALWAYS);
             box.setMaxWidth(Double.MAX_VALUE);
             box.setMinWidth(box == right ? 280 : 230);
         }
-        ScrollPane scroll = new ScrollPane(columns);
+        // The last box of each side column grows, so all three columns end on the same line.
+        for (VBox box : List.of(left, right))
+            VBox.setVgrow(box.getChildren().get(box.getChildren().size() - 1), Priority.ALWAYS);
+        buttons.setPadding(new Insets(0, 20, 20, 20));
+        ScrollPane scroll = new ScrollPane(new VBox(columns, buttons));
         scroll.setFitToWidth(true);
         return ScreenUtil.shell(app, "Close Cash", scroll);
     }

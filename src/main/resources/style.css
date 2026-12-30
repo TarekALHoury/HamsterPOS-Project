@@ -472,7 +472,7 @@
 .history-receipt-line { -fx-background-color: -history-line; -fx-background-radius: 10; -fx-padding: 12; }
 .history-line-name { -fx-font-weight: bold; }
 .history-receipt-total { -fx-font-size: 20; -fx-font-weight: bold; -fx-padding: 6 0; }
-.register-summary { -fx-padding: 18; -fx-background-color: #ffffff; -fx-background-radius: 16; -fx-border-color: #e7e0ec; -fx-border-radius: 16; }
+.register-summary { -fx-padding: 18; }
 .register-metric { -fx-padding: 10 4 10 4; -fx-border-color: transparent transparent #eee8f2 transparent; }
 .register-user-selected { -fx-background-color: #eee0ff; -fx-text-fill: #7920c6; -fx-font-weight: bold; }
 .dashboard-card { -fx-background-color: white; -fx-background-radius: 18; -fx-border-color: #e5dfec; -fx-border-radius: 18; -fx-border-width: 1; }
