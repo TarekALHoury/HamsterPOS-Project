@@ -1,0 +1,32 @@
+/* Reports, dashboard, transactions and sales profit. */
+.report-number { -fx-font-size: 28px; -fx-font-weight: 800; -fx-text-fill: #6547cb; }
+.dashboard-card { -fx-background-color: white; -fx-background-radius: 18; -fx-border-color: #e5dfec; -fx-border-radius: 18; -fx-border-width: 1; }
+.dashboard-muted { -fx-text-fill: #80758b; -fx-font-size: 12; }
+.dashboard .progress-bar > .bar { -fx-background-color: #9229ef; -fx-background-radius: 6; -fx-background-insets: 0; }
+.dashboard .progress-bar > .track { -fx-background-color: #f0e6fa; -fx-background-radius: 6; }
+.dashboard .chart-series-line { -fx-stroke: #9229ef; -fx-stroke-width: 2.5; }
+.dashboard .chart-plot-background { -fx-background-color: transparent; }
+.dashboard .chart-vertical-grid-lines { -fx-stroke: transparent; }
+.dashboard .chart-horizontal-grid-lines { -fx-stroke: #e8e0ef; }
+.dashboard-ring { -fx-stroke: #ece5f2; }
+.dashboard-color-0 { -fx-stroke: #9229ef; }
+.dashboard-color-1 { -fx-stroke: #b37ae9; }
+.dashboard-color-2 { -fx-stroke: #d5b8f5; }
+.dashboard-color-3 { -fx-stroke: #7c3aed; }
+.dashboard-donut-number { -fx-font-size: 20; -fx-font-weight: bold; }
+.dashboard-percent { -fx-font-weight: bold; }
+.dashboard-refunded { -fx-stroke: #dc3545; -fx-text-fill: #dc3545; }
+.transactions-table-header { -fx-background-color: #f4effa; -fx-font-weight: bold; }
+.transactions-table-row { -fx-background-color: white; -fx-border-color: transparent transparent #e5dfec transparent; -fx-min-height: 58; }
+.transactions-details { -fx-background-color: #faf7fe; -fx-border-color: transparent transparent #e5dfec transparent; }
+.transactions-badge { -fx-background-color: #9229ef; -fx-text-fill: white; -fx-background-radius: 9; -fx-padding: 4 9; -fx-font-size: 12; }
+.dashboard-color-4 { -fx-stroke: #64259e; }
+/* Sales profit */
+.profit-card { -fx-background-color: white; -fx-background-radius: 12; -fx-border-color: #e2dce9; -fx-border-radius: 12; -fx-padding: 10 14; }
+.profit-value { -fx-font-size: 22px; -fx-font-weight: bold; }
+.profit-card .profit-discount { -fx-text-fill: #c26a00; }
+.profit-card .profit-gain { -fx-text-fill: #2e9b47; }
+.profit-card .profit-loss { -fx-text-fill: #d12a2a; }
+.profit-note { -fx-font-size: 11px; -fx-text-fill: #77717f; }
+#profit-table .table-cell.profit-gain { -fx-text-fill: #2e9b47; }
+#profit-table .table-cell.profit-loss { -fx-text-fill: #d12a2a; }

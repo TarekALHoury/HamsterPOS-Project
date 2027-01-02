@@ -21,7 +21,21 @@ All code is in `src/main/java/edu/csc320/pos/`.
 | `reports/` | Dashboard, sales profit, transactions, current stock |
 | `maintenance/` | Business settings, users, roles, floor plan, cancel reasons, user reports |
 
-Looks (colors, sizes, spacing) are in `src/main/resources/style.css`.
+Looks (colors, sizes, spacing) are in `src/main/resources/css/`:
+
+| File | Styles |
+|---|---|
+| `common.css` | Shared: header, sidebar, buttons, popups, tables, inputs |
+| `login.css` | Sign-in screen |
+| `sales.css` | Sales, tables, payment, discount and customer popups |
+| `register.css` | Close Cash |
+| `history.css` | Order history and receipts |
+| `stock.css` | Inventory, add-on groups, current stock |
+| `reports.css` | Reports, dashboard, transactions, sales profit |
+| `maintenance.css` | Products, categories, floor plan, settings |
+| `dark.css` | Dark theme, loaded last |
+
+The load order is set in `ScreenUtil.stylesheets`.
 
 ## How the files are named
 

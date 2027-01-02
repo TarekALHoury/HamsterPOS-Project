@@ -1,5 +1,7 @@
 package edu.csc320.pos.common;
 
+import java.util.ArrayList;
+import java.util.List;
 import javafx.animation.Interpolator;
 import javafx.animation.ScaleTransition;
 import javafx.geometry.Insets;
@@ -341,20 +343,36 @@ public final class ScreenUtil {
                 .matches(".*\\b(clear|delete|remove|void|refund|irreversible)\\b.*");
     }
 
+    /**
+     * The stylesheets in the order they load. A later file wins over an earlier one, so common.css
+     * stays first and dark.css stays last.
+     */
+    static List<String> stylesheets(boolean dark) {
+        List<String> names =
+                new ArrayList<>(
+                        List.of(
+                                "common", "login", "sales", "register", "history", "stock",
+                                "reports", "maintenance"));
+        if (dark) names.add("dark");
+        return names.stream()
+                .map(n -> ScreenUtil.class.getResource("/css/" + n + ".css").toExternalForm())
+                .toList();
+    }
+
     /** Gives a standard dialog the app's style. */
     public static void styleDialog(Dialog<?> dialog) {
         DialogPane pane = dialog.getDialogPane();
-        pane.getStylesheets().add(ScreenUtil.class.getResource("/style.css").toExternalForm());
         pane.getStyleClass().add("hamster-dialog");
         dialog.setTitle("");
+        boolean dark = false;
         for (javafx.stage.Window window : javafx.stage.Window.getWindows())
             if (window.isShowing() && window.getScene() != null) {
-                if (window.getScene().getStylesheets().stream()
-                        .anyMatch(url -> url.endsWith("dark.css")))
-                    pane.getStylesheets()
-                            .add(ScreenUtil.class.getResource("/dark.css").toExternalForm());
+                dark =
+                        window.getScene().getStylesheets().stream()
+                                .anyMatch(url -> url.endsWith("dark.css"));
                 break;
             }
+        pane.getStylesheets().addAll(stylesheets(dark));
         dialog.addEventHandler(
                 DialogEvent.DIALOG_SHOWING,
                 event -> {

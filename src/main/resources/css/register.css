@@ -1,0 +1,4 @@
+/* Close Cash and user details. */
+.register-summary { -fx-padding: 18; }
+.register-metric { -fx-padding: 10 4 10 4; -fx-border-color: transparent transparent #eee8f2 transparent; }
+.register-user-selected { -fx-background-color: #eee0ff; -fx-text-fill: #7920c6; -fx-font-weight: bold; }

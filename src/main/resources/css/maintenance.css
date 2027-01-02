@@ -1,0 +1,38 @@
+/* Products, categories, floor plan and business settings. */
+.management-split { -fx-background-color: transparent; -fx-padding: 0; }
+.management-split > .split-pane-divider { -fx-background-color: #dad6de; -fx-padding: 0 1; }
+.management-left { -fx-background-color: white; -fx-padding: 18; -fx-border-color: #dedbe1; -fx-border-radius: 12; -fx-background-radius: 12; }
+.management-list { -fx-background-color: transparent; -fx-padding: 0; }
+.management-list .list-cell { -fx-background-color: transparent; -fx-padding: 4 0; }
+.management-list .list-cell:selected .management-row { -fx-background-color: #eadff4; -fx-border-color: #b87ce5; }
+.management-row { -fx-background-color: #faf9fb; -fx-background-radius: 9; -fx-border-color: #e5e2e8; -fx-border-radius: 9; -fx-padding: 10 12; -fx-min-height: 68; }
+.management-row-title { -fx-font-size: 14px; -fx-font-weight: 800; -fx-text-fill: #251e29; }
+.management-row-meta { -fx-font-size: 11px; -fx-text-fill: #77707b; }
+.management-form-scroll, .management-form-scroll > .viewport { -fx-background-color: transparent; }
+.management-form { -fx-background-color: white; -fx-background-radius: 12; -fx-border-color: #dedbe1; -fx-border-radius: 12; -fx-padding: 22; }
+.product-image-preview { -fx-min-width: 210; -fx-min-height: 150; -fx-background-color: #f7f5f8; -fx-background-radius: 10; -fx-border-color: #dad6de; -fx-border-radius: 10; }
+.product-image-placeholder { -fx-text-fill: #87828e; -fx-font-size: 13px; -fx-font-weight: 600; }
+.product-image-choose, .product-image-remove { -fx-font-size: 13px; -fx-font-weight: bold; -fx-padding: 9 10; -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-width: 1; }
+.product-image-choose { -fx-background-color: #f3f1f6; -fx-border-color: #d5d1dc; -fx-text-fill: #332d38; }
+.product-image-choose:hover { -fx-background-color: #e8e3ed; }
+.product-image-choose:pressed { -fx-background-color: #dcd5e5; }
+.product-image-remove { -fx-background-color: #fce8e8; -fx-border-color: #e8bcbc; -fx-text-fill: #a92e32; }
+.product-image-remove:hover { -fx-background-color: #f7d8d9; }
+.product-image-remove:pressed { -fx-background-color: #efc5c8; }
+.product-description { -fx-pref-height: 72; -fx-min-height: 72; -fx-max-height: 72; }
+.option-group-check { -fx-background-color: #f5f1f8; -fx-background-radius: 7; -fx-padding: 7 10; }
+/* Maintenance */
+.maintenance-tile { -fx-background-color: white; -fx-background-radius: 10; -fx-border-color: #e2dce9; -fx-border-radius: 10; -fx-pref-width: 196; -fx-pref-height: 78; -fx-alignment: center-left; -fx-padding: 10 14; -fx-font-size: 14px; -fx-cursor: hand; }
+.maintenance-tile:hover { -fx-border-color: #9b24f5; }
+
+/* Floor plan */
+.floor-trash { -fx-background-color: #d12a2a; -fx-background-radius: 8; -fx-padding: 5 6; -fx-cursor: hand; }
+.floor-trash-icon { -fx-fill: transparent; -fx-stroke: white; -fx-stroke-width: 2; -fx-stroke-line-cap: round; }
+.floor-table { -fx-cursor: move; }
+.floor-table.floor-table-selected { -fx-border-color: #9b24f5; -fx-border-width: 3; }
+
+/* Business settings */
+.settings-card { -fx-background-color: white; -fx-background-radius: 14; -fx-border-color: #e2dce9; -fx-border-radius: 14; -fx-padding: 14 16; }
+.settings-badge { -fx-background-color: #f1e8fb; -fx-background-radius: 10; -fx-min-width: 40; -fx-min-height: 40; -fx-max-width: 40; -fx-max-height: 40; }
+.settings-example { -fx-background-color: #f4eefb; -fx-background-radius: 8; -fx-padding: 9 12; -fx-text-fill: #6a1b9a; -fx-max-width: 1000; }
+.floor-table.floor-table-selected.table-card-sent { -fx-border-color: #9b24f5; }

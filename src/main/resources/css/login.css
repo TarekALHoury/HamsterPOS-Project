@@ -1,0 +1,11 @@
+/* Sign-in screen. */
+.login-background { -fx-background-color: #f5f6f8; }
+.login-title { -fx-font-size: 34px; -fx-font-weight: 900; }
+.login-subtitle { -fx-font-size: 17px; -fx-text-fill: #656573; }
+.pin-indicator { -fx-font-size: 22px; -fx-font-weight: 800; -fx-text-fill: #7114ba; -fx-alignment: center; -fx-min-height: 32; -fx-pref-height: 32; }
+.key-circle { -fx-min-width: 104; -fx-min-height: 104; -fx-max-width: 104; -fx-max-height: 104; -fx-background-radius: 60; -fx-border-radius: 60; -fx-background-color: linear-gradient(to bottom right, #b26bff, #8d21f4); -fx-border-color: #441178; -fx-border-width: 1.5; -fx-text-fill: white; -fx-font-size: 31px; -fx-font-weight: 800; -fx-effect: dropshadow(gaussian, rgba(25,10,40,.35), 7, 0, 0, 4); }
+.key-circle:hover { -fx-background-color: linear-gradient(to bottom right, #b26bff, #8d21f4); }
+.key-circle:pressed { -fx-background-color: #6a17b8; }
+.confirm-key { -fx-background-color: #dfff4f; -fx-text-fill: #17121d; -fx-border-color: #829a1e; }
+.confirm-key:hover { -fx-background-color: #dfff4f; }
+.confirm-key:pressed { -fx-background-color: #bcdf22; }

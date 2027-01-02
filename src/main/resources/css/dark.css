@@ -103,7 +103,7 @@
 .customer-row .customer-phone { -fx-text-fill: #aaa5b5; }
 .customer-list .list-cell:selected .customer-row { -fx-background-color: #33283f; -fx-border-color: #b65cff; }
 
-/* Light panels and cards from style.css: darkened so the light text on them can be read. */
+/* Light panels and cards from the other stylesheets: darkened so the light text on them can be read. */
 .login-background { -fx-background-color: #17171d; }
 .sales-cart, .management-left, .management-form, .payment-dialog, .discount-dialog { -fx-background-color: #27232e; }
 .sales-cart, .management-left, .management-form { -fx-border-color: #4b4057; }

@@ -294,9 +294,7 @@ public class AppState {
             children.removeIf(node -> !node.getStyleClass().contains("message-popup"));
             children.add(0, root);
         }
-        scene.getStylesheets().setAll(Main.class.getResource("/style.css").toExternalForm());
-        if (darkMode)
-            scene.getStylesheets().add(Main.class.getResource("/dark.css").toExternalForm());
+        scene.getStylesheets().setAll(ScreenUtil.stylesheets(darkMode));
         Scene currentScene = scene;
         javafx.application.Platform.runLater(() -> ScreenUtil.clipTables(currentScene.getRoot()));
         stage.setTitle("Hamster — " + title);
